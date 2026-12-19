@@ -1,6 +1,6 @@
 import { getCard } from '../cards/cardData';
-import type { GameState } from '../game/types';
-import { currentPower } from '../rules/cardRules';
+import type { GameState } from '../legacy-op/game/types';
+import { currentPower } from '../legacy-op/rules/cardRules';
 import { isTouchDevice } from './device';
 import { Dock, Thumb } from './RulesUI';
 

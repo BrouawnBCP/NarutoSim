@@ -2,7 +2,7 @@
 // la partie attend une décision de sa part (les sons des actions sont dans gameSounds.ts).
 
 import { useEffect, useRef } from 'react';
-import type { GameState, PlayerId } from '../game/types';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 import { opponentOf } from './Board';
 import { sfxChoice, sfxUndoRequest, sfxYourTurn } from './sfx';
 

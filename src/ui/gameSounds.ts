@@ -2,7 +2,7 @@
 // joueurs (l'invité ne reçoit que les états). Les sons de « C'est à toi » sont dans attention.ts.
 
 import { getCard } from '../cards/cardData';
-import type { GameState, PlayerId, ZoneId } from '../game/types';
+import type { GameState, PlayerId, ZoneId } from '../legacy-op/game/types';
 import * as sfx from './sfx';
 
 const SOUNDS = {

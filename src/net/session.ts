@@ -7,8 +7,8 @@
 import { isTouchDevice } from '../ui/device';
 import type { RankedMatch } from './ladder';
 import type { TournamentGame } from './tournaments';
-import { replayStates, type ReplayData } from '../game/replay';
-import type { GameState, PlayerId } from '../game/types';
+import { replayStates, type ReplayData } from '../legacy-op/game/replay';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 
 const KEY = 'opsimu.session';
 

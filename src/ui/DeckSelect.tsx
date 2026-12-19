@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { cardImageUrl, getCard } from '../cards/cardData';
 import { deckToText, deckWarnings, parseDeckList, type ParsedDeck } from '../cards/deckList';
 import { deckSize, getDeckStore, type SavedDeck } from '../cards/deckStore';
-import type { GameState, LockedDeck, PlayerId } from '../game/types';
+import type { GameState, LockedDeck, PlayerId } from '../legacy-op/game/types';
 import { CardPreview } from './CardPreview';
 import { DeckImport } from './DeckImport';
 import { Die, leaderTint, PirateShip } from './Duel';

@@ -6,7 +6,7 @@
  *   « you have fewer cards in your hand than your opponent », « there are no rested Characters »…
  * Renvoie null quand la phrase n'est pas comprise (le joueur vérifie lui-même).
  */
-import { getCard } from '../cards/cardData';
+import { getCard } from '../../cards/cardData';
 import type { CardInstance, GameState, PlayerId } from '../game/types';
 import { currentCost, matchesFilter, parseFilter, withGained } from './cardRules';
 import { sameName } from './passives';

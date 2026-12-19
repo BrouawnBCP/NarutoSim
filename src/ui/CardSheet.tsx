@@ -1,7 +1,7 @@
 // Écran tactile : à l'appui long, la carte en grand avec son texte et, à côté, les options du
 // menu (celles du clic droit sur PC).
 
-import type { GameState } from '../game/types';
+import type { GameState } from '../legacy-op/game/types';
 import { CardPreview } from './CardPreview';
 import type { MenuRequest } from './ContextMenu';
 

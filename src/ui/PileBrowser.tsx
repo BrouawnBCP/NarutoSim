@@ -4,8 +4,8 @@
 
 import { useState } from 'react';
 import { getCard } from '../cards/cardData';
-import type { GameAction } from '../game/actions';
-import type { GameState, PlayerId, ZoneId } from '../game/types';
+import type { GameAction } from '../legacy-op/game/actions';
+import type { GameState, PlayerId, ZoneId } from '../legacy-op/game/types';
 import { Dock, Thumb } from './RulesUI';
 import { CardSheet } from './CardSheet';
 import type { MenuItem, MenuRequest } from './ContextMenu';

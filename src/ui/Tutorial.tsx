@@ -2,8 +2,8 @@
 // (TutorialBoard) ou des visites guidées des autres écrans (GuidedTour).
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { applyAction } from '../game/reducer';
-import type { ReplayData } from '../game/replay';
+import { applyAction } from '../legacy-op/game/reducer';
+import type { ReplayData } from '../legacy-op/game/replay';
 import type { ReplayRow } from '../net/replays';
 import { CHAPTERS, type Chapter, type TourId } from '../tutorial/chapters';
 import { combatLessons } from '../tutorial/combat';

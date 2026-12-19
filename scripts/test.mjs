@@ -1,12 +1,12 @@
-﻿// Tests automatisés du moteur (non-régression), sans navigateur ni réseau.
+﻿// Tests automatisés du moteur Naruto (non-régression), sans navigateur ni réseau.
 //
 //   npm test                 → tous les tests
-//   npm test -- combat       → seulement ceux dont le nom contient « combat »
+//   npm test -- chakra       → seulement ceux dont le nom contient « chakra »
 //
-// Le code de `src/` est empaqueté à la volée avec esbuild (comme scripts/coverage.mjs), puis exécuté
-// par le lanceur intégré de Node (`node:test`). La base de cartes est remplacée par quelques fausses
-// cartes (`setCardDatabase`) : les tests ne dépendent ni d'optcgapi ni d'une version de carte.
-// Pour ajouter un test : une fonction `test('nom', () => { … })` ; construire la partie avec `newGame`.
+// Le code de `src/game` et `src/rules` est empaqueté à la volée avec esbuild, puis exécuté par le
+// lanceur intégré de Node (`node:test`). Les cartes viennent de data/cards.json (decks de démo).
+// Pour ajouter un test : une fonction `test('nom', () => { … })` ; construire la partie avec `soloGame`
+// ou `roomGame`.
 
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
@@ -17,28 +17,17 @@ import assert from 'node:assert/strict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-const store = new Map();
-globalThis.localStorage = {
-  getItem: (k) => store.get(k) ?? null,
-  setItem: (k, v) => void store.set(k, String(v)),
-  removeItem: (k) => void store.delete(k),
-};
-globalThis.Image = class {
-  set src(_) {
-    setTimeout(() => this.onload?.(), 0);
-  }
-};
-
-const out = join(root, 'node_modules', '.cache', 'opsimu-tests');
+const out = join(root, 'node_modules', '.cache', 'narutosimu-tests');
 mkdirSync(out, { recursive: true });
 const bundle = join(out, 'engine.mjs');
 await build({
   stdin: {
     contents: `
-      export * from './src/cards/cardData.ts';
-      export * from './src/rules/cardRules.ts';
+      export * from './src/game/catalog.ts';
       export * from './src/game/reducer.ts';
+      export * from './src/game/history.ts';
       export * from './src/game/types.ts';
+      export * from './src/rules/index.ts';
     `,
     resolveDir: root,
     loader: 'ts',
@@ -52,292 +41,308 @@ await build({
 });
 const E = await import(pathToFileURL(bundle).href);
 
-// ---------- Fausses cartes ----------
+const only = process.argv.slice(2).join(' ').toLowerCase();
+const it = (name, fn) => (!only || name.toLowerCase().includes(only) ? test(name, fn) : undefined);
 
-const card = (id, over) => ({
-  id,
-  name: id,
-  category: 'character',
-  colors: ['Red'],
-  cost: 1,
-  power: 3000,
-  counter: 0,
-  text: '',
-  subTypes: '',
-  attribute: 'Strike',
-  imageId: id,
-  ...over,
-});
+// ---------- Outils ----------
 
-E.setCardDatabase([
-  card('T-LEADER', { category: 'leader', cost: undefined, power: 5000, life: 4 }),
-  card('T-VANILLA', { cost: 2, power: 4000 }),
-  card('T-BIG', { cost: 5, power: 7000 }),
-  card('T-COUNTER', { cost: 1, power: 2000, counter: 2000 }),
-  card('T-DRAW', { cost: 1, power: 1000, text: '[On Play] Draw 2 cards.' }),
-  card('T-BLOCKER', { cost: 2, power: 3000, text: '[Blocker] (After your opponent declares an attack, you may rest this card to redirect the attack to it.)' }),
-  card('T-RUSH', { cost: 3, power: 4000, text: '[Rush] (This card can attack on the turn in which it is played.)' }),
-]);
-
-// ---------- Aides ----------
-
-const FILLER = ['T-VANILLA', 'T-BIG', 'T-COUNTER', 'T-DRAW', 'T-BLOCKER', 'T-RUSH'];
-
-/** Deck de 50 cartes : `first` en tête puis des cartes variées. */
-const deckOf = (first = []) => {
-  const deck = [...first];
-  for (let i = 0; deck.length < 50; i++) deck.push(FILLER[i % FILLER.length]);
-  return deck;
-};
-
-/** Partie en mode assisté, decks chargés, mains et Vies posées ; p1 commence (tour 1). */
-function newGame({ deck1 = deckOf(), deck2 = deckOf() } = {}) {
-  let s = E.createInitialState({ p1: 'Alice', p2: 'Bob' });
-  s = E.applyAction(s, { type: 'loadDeck', player: 'p1', leader: 'T-LEADER', deck: deck1, seed: 1 });
-  s = E.applyAction(s, { type: 'loadDeck', player: 'p2', leader: 'T-LEADER', deck: deck2, seed: 2 });
-  s = E.applyAction(s, { type: 'setSettings', settings: { assisted: true } });
-  s = E.applyAction(s, { type: 'setupGame', player: 'p1', lifeCount: 4, handSize: 5 });
-  s = E.applyAction(s, { type: 'setupGame', player: 'p2', lifeCount: 4, handSize: 5 });
-  return s;
-}
-
-const act = (s, action) => E.applyAction(s, action);
-const zone = (s, player, z) => s.players[player].zones[z];
-const idOf = (s, uid) => s.cards[uid].cardId;
+const apply = (s, ...actions) => actions.reduce((acc, a) => E.applyAction(acc, a), s);
+const zones = (s, p) => s.players[p].zones;
 const lastLog = (s) => s.log[s.log.length - 1]?.text ?? '';
+const refused = (before, after) => after.log.length > before.log.length && lastLog(after).startsWith('⚠');
 
-/** Met la première carte `cardId` (deck ou main de `player`) dans la zone voulue ; renvoie [état, uid]. */
-function put(s, player, cardId, to) {
-  const z = s.players[player].zones;
-  const uid = [...z.hand, ...z.deck].find((u) => s.cards[u].cardId === cardId);
-  assert.ok(uid, `${cardId} introuvable chez ${player}`);
-  return [act(s, { type: 'moveCard', uid, to: { player, zone: to } }), uid];
+/** Partie solo : les deux decks de démo posés, mains piochées. `assisted` : mode assisté. */
+function soloGame({ assisted = false, seed = 1 } = {}) {
+  let s = E.createInitialState({ p1: 'Alice', p2: 'Bob' });
+  if (assisted) s = apply(s, { type: 'setSettings', settings: { assisted: true } });
+  const naruto = E.demoLockedDeck('demo-naruto', seed);
+  const sasuke = E.demoLockedDeck('demo-sasuke', seed + 1);
+  return apply(
+    s,
+    { type: 'loadDeck', player: 'p1', leader: naruto.leader, deck: naruto.deck, seed: naruto.seed },
+    { type: 'loadDeck', player: 'p2', leader: sasuke.leader, deck: sasuke.deck, seed: sasuke.seed },
+    { type: 'setupGame', player: 'p1' },
+    { type: 'setupGame', player: 'p2' },
+  );
 }
 
-// ---------- Mise en place et tours ----------
+/** Salle à deux jusqu'au choix du premier joueur (p1 gagne les dés et commence). */
+function roomGame({ assisted = false } = {}) {
+  let s = E.createInitialState({ p1: 'Alice', p2: 'Bob' });
+  if (assisted) s = apply(s, { type: 'setSettings', settings: { assisted: true } });
+  return apply(
+    s,
+    { type: 'lockDeck', player: 'p1', locked: E.demoLockedDeck('demo-naruto', 11) },
+    { type: 'lockDeck', player: 'p2', locked: E.demoLockedDeck('demo-sasuke', 22) },
+    { type: 'rollDice', p1: 6, p2: 2 },
+    { type: 'chooseFirst', player: 'p1', first: 'p1' },
+  );
+}
 
-test('mise en place : main, Vie, deck DON!!', () => {
-  const s = newGame();
-  assert.equal(zone(s, 'p1', 'hand').length, 5 + (s.turn.number === 1 ? 0 : 1));
-  assert.equal(zone(s, 'p1', 'life').length, 4);
-  assert.equal(zone(s, 'p2', 'hand').length, 5);
-  assert.equal(zone(s, 'p2', 'life').length, 4);
-  assert.equal(zone(s, 'p1', 'leader').length, 1);
+/** Première carte de la main de `p` dont le type correspond. */
+const inHand = (s, p, type = 'Character') => zones(s, p).hand.find((u) => E.cardDef(s.cards[u].cardId)?.type === type);
+
+// ---------- Mise en place ----------
+
+it('mise en place : Leader, 5 Chakra visibles, carte Apparition, deck de 30, Vie 15', () => {
+  const s = soloGame();
+  for (const p of ['p1', 'p2']) {
+    const z = zones(s, p);
+    assert.equal(z.leader.length, 1);
+    assert.equal(E.cardDef(s.cards[z.leader[0]].cardId).type, 'Leader');
+    assert.equal(z.chakra.length, 5);
+    assert.ok(z.chakra.every((u) => s.cards[u].faceUp && s.cards[u].cardId === E.CHAKRA_CARD_ID));
+    assert.equal(z.summon.length, 1);
+    assert.equal(s.cards[z.summon[0]].rested, false);
+    assert.equal(z.hand.length, 5);
+    assert.equal(z.deck.length, 25);
+    assert.equal(z.support.length + z.characters.length + z.trash.length + z.exclusion.length, 0);
+    assert.equal(s.players[p].life, 15);
+    assert.equal(s.players[p].lifeMax, 15);
+  }
+  assert.equal(s.turn.number, 1);
+  assert.equal(s.turn.firstPlayer, 'p1');
+});
+
+it('mélange : dépend de la graine ; le moteur ne modifie pas l\'état reçu', () => {
+  const a = soloGame({ seed: 1 });
+  const b = soloGame({ seed: 1 });
+  const c = soloGame({ seed: 99 });
+  assert.deepEqual(zones(a, 'p1').deck.map((u) => a.cards[u].cardId), zones(b, 'p1').deck.map((u) => b.cards[u].cardId));
+  assert.notDeepEqual(zones(a, 'p1').deck.map((u) => a.cards[u].cardId), zones(c, 'p1').deck.map((u) => c.cards[u].cardId));
+  const frozen = JSON.stringify(a);
+  E.applyAction(a, { type: 'draw', player: 'p1', count: 3 });
+  assert.equal(JSON.stringify(a), frozen);
+});
+
+it('RULES : réglages par défaut de docs/REGLES.md, surchargeables par table', () => {
+  assert.equal(E.RULES.handSize, 5);
+  assert.equal(E.RULES.drawPerTurn, 2);
+  assert.deepEqual(E.RULES.firstTurnDraw, { first: 1, second: 2 });
+  assert.equal(E.RULES.mulligan, 'secondOnly');
+  assert.equal(E.RULES_RELIABILITY.supportFromFieldCharacter, '?');
+  assert.throws(() => { E.RULES.handSize = 7; });
+  let s = E.createInitialState({ p1: 'A', p2: 'B' });
+  s = apply(s, { type: 'setSettings', settings: { rules: { handSize: 6 } } });
+  const d = E.demoLockedDeck('demo-naruto', 3);
+  s = apply(s, { type: 'loadDeck', player: 'p1', leader: d.leader, deck: d.deck, seed: 3 }, { type: 'setupGame', player: 'p1' });
+  assert.equal(zones(s, 'p1').hand.length, 6);
+});
+
+// ---------- Avant-partie ----------
+
+it('avant-partie : dés, 5 cartes chacun, seul le second joueur peut faire un mulligan', () => {
+  let s = roomGame();
+  assert.equal(zones(s, 'p1').hand.length, 5);
+  assert.equal(zones(s, 'p2').hand.length, 5);
+  assert.equal(s.lobby.mulligan.p1, 'kept', 'le premier joueur garde sa main d\'office');
+  assert.ok(E.notStarted(s));
+  const before = s;
+  s = apply(s, { type: 'mulligan', player: 'p1', redraw: true, seed: 5 });
+  assert.equal(s.lobby.mulligan.p1, 'kept');
+  const oldHand = [...zones(s, 'p2').hand];
+  s = apply(s, { type: 'mulligan', player: 'p2', redraw: true, seed: 5 });
+  assert.equal(s.lobby.mulligan.p2, 'redrawn');
+  assert.equal(zones(s, 'p2').hand.length, 5);
+  assert.equal(zones(s, 'p2').deck.length, 25);
+  assert.notDeepEqual(zones(s, 'p2').hand, oldHand);
+  assert.ok(!E.notStarted(s));
+  assert.equal(s.turn.firstPlayer, 'p1');
+  assert.equal(s.turn.number, 1);
+  assert.ok(before.log.length > 0);
+});
+
+it('avant-partie : une seule décision de mulligan', () => {
+  let s = apply(roomGame(), { type: 'mulligan', player: 'p2', redraw: false, seed: 1 });
+  const hand = [...zones(s, 'p2').hand];
+  s = apply(s, { type: 'mulligan', player: 'p2', redraw: true, seed: 2 });
+  assert.deepEqual(zones(s, 'p2').hand, hand);
+});
+
+// ---------- Pioche et tours (mode assisté) ----------
+
+it('pioche : premier joueur 1 carte à son premier tour, second 2, puis 2 par tour', () => {
+  let s = apply(roomGame({ assisted: true }), { type: 'mulligan', player: 'p2', redraw: false, seed: 1 });
   assert.equal(s.turn.phase, 'main');
-  assert.equal(s.turn.activePlayer, 'p1');
-});
-
-test('le mélange dépend de la graine et le moteur ne modifie pas l\'état reçu', () => {
-  const a = E.createInitialState({ p1: 'A', p2: 'B' });
-  const load = (seed) => act(a, { type: 'loadDeck', player: 'p1', leader: 'T-LEADER', deck: deckOf(), seed });
-  assert.deepEqual(zone(load(7), 'p1', 'deck'), zone(load(7), 'p1', 'deck'));
-  assert.notDeepEqual(zone(load(7), 'p1', 'deck'), zone(load(8), 'p1', 'deck'));
-  assert.equal(zone(a, 'p1', 'deck').length, 0, "l'état d'origine ne bouge pas");
-});
-
-test('tour : le premier joueur reçoit 1 DON!! et ne pioche pas, le suivant pioche et en reçoit 2', () => {
-  let s = newGame();
-  const handBefore = zone(s, 'p1', 'hand').length;
-  assert.equal(zone(s, 'p1', 'cost').length, 1, 'p1 : 1 DON!! au premier tour');
-  assert.equal(zone(s, 'p1', 'hand').length, handBefore);
-  s = act(s, { type: 'endTurn', player: 'p1', at: 1 });
+  assert.equal(zones(s, 'p1').hand.length, 6, 'premier tour du premier joueur : +1');
+  s = apply(s, { type: 'endTurn', player: 'p1' });
   assert.equal(s.turn.activePlayer, 'p2');
   assert.equal(s.turn.number, 2);
-  assert.equal(zone(s, 'p2', 'hand').length, 6, 'p2 pioche');
-  assert.equal(zone(s, 'p2', 'cost').length, 2, 'p2 : 2 DON!!');
+  assert.equal(zones(s, 'p2').hand.length, 7, 'premier tour du second joueur : +2');
+  s = apply(s, { type: 'endTurn', player: 'p2' });
+  assert.equal(zones(s, 'p1').hand.length, 8, 'tours suivants : +2');
 });
 
-test('on ne peut pas finir le tour de l\'autre', () => {
-  const s = newGame();
-  const after = act(s, { type: 'endTurn', player: 'p2', at: 1 });
-  assert.equal(after.turn.activePlayer, 'p1');
-  assert.match(lastLog(after), /^⚠/);
+it('pioche manuelle (bac à sable) et fin de tour de l\'autre refusée en mode assisté', () => {
+  let s = soloGame();
+  s = apply(s, { type: 'draw', player: 'p1', count: 2 });
+  assert.equal(zones(s, 'p1').hand.length, 7);
+  assert.equal(zones(s, 'p1').deck.length, 23);
+  const a = soloGame({ assisted: true });
+  const b = apply(a, { type: 'endTurn', player: 'p2' });
+  assert.ok(refused(a, b));
+  assert.equal(b.turn.activePlayer, 'p1');
 });
 
-// ---------- Jouer une carte ----------
-
-test('jouer un Personnage paie son coût en DON!! (refusé sans DON!! suffisantes)', () => {
-  let s = newGame();
-  let uid;
-  [s, uid] = put(s, 'p1', 'T-BIG', 'hand');
-  const refused = act(s, { type: 'playCard', player: 'p1', uid });
-  assert.match(lastLog(refused), /^⚠/);
-  assert.ok(zone(refused, 'p1', 'hand').includes(uid), 'la carte reste en main');
+it('deck vide : piocher fait perdre en mode assisté, pas en bac à sable', () => {
+  let sandbox = soloGame();
+  sandbox = apply(sandbox, { type: 'draw', player: 'p1', count: 40 });
+  assert.equal(sandbox.gameOver, undefined);
+  assert.equal(zones(sandbox, 'p1').deck.length, 0);
+  let s = soloGame({ assisted: true });
+  s = apply(s, { type: 'mill', player: 'p2', count: 25 });
+  s = apply(s, { type: 'endTurn', player: 'p1' });
+  assert.equal(s.gameOver?.winner, 'p1');
 });
 
-test('jouer un Personnage de coût 1 : il arrive sur le terrain, une DON!! est épuisée', () => {
-  let s = newGame();
-  let uid;
-  [s, uid] = put(s, 'p1', 'T-VANILLA', 'hand'); // coût 2 → refusé avec 1 DON!!
-  [s, uid] = put(s, 'p1', 'T-COUNTER', 'hand'); // coût 1
-  s = act(s, { type: 'playCard', player: 'p1', uid });
-  assert.ok(zone(s, 'p1', 'characters').includes(uid));
-  const rested = zone(s, 'p1', 'cost').filter((d) => s.cards[d].rested).length;
-  assert.equal(rested, 1);
+// ---------- Chakra ----------
+
+it('chakra : payer retourne face cachée, [Recovery] les retourne tous face visible', () => {
+  let s = soloGame({ assisted: true });
+  s = apply(s, { type: 'flipChakra', player: 'p1', count: 2, faceUp: false });
+  assert.equal(E.availableChakra(s, 'p1'), 3);
+  s = apply(s, { type: 'flip', uid: zones(s, 'p1').chakra[4] });
+  assert.equal(E.availableChakra(s, 'p1'), 2);
+  // Le Refresh ne retourne pas les Chakra.
+  s = apply(s, { type: 'endTurn', player: 'p1' }, { type: 'endTurn', player: 'p2' });
+  assert.equal(E.availableChakra(s, 'p1'), 2);
+  // [Recovery] : à partir de son deuxième tour (c'est le cas ici : tour 3, deuxième tour de p1).
+  s = apply(s, { type: 'recovery', player: 'p1' });
+  assert.equal(E.availableChakra(s, 'p1'), 5);
+  assert.equal(s.cards[zones(s, 'p1').leader[0]].rested, true);
 });
 
-test('limite de 5 Personnages : le 6e demande d\'en défausser un', () => {
-  let s = newGame();
-  const uids = [];
-  for (let i = 0; i < 5; i++) {
-    let uid;
-    [s, uid] = put(s, 'p1', 'T-COUNTER', 'characters');
-    uids.push(uid);
-  }
-  assert.equal(zone(s, 'p1', 'characters').length, 5);
-  let sixth;
-  [s, sixth] = put(s, 'p1', 'T-COUNTER', 'hand');
-  s = act(s, { type: 'playCard', player: 'p1', uid: sixth });
-  assert.equal(s.pending[0]?.kind, 'characterLimit');
-  s = act(s, { type: 'resolveCharacterLimit', player: 'p1', trashUid: uids[0] });
-  assert.equal(s.pending.length, 0);
-  assert.ok(zone(s, 'p1', 'characters').includes(sixth));
-  assert.ok(zone(s, 'p1', 'trash').includes(uids[0]));
+it('chakra : [Recovery] refusée pendant son premier tour (mode assisté)', () => {
+  const s = apply(soloGame({ assisted: true }), { type: 'flipChakra', player: 'p1', count: 3, faceUp: false });
+  const t = apply(s, { type: 'recovery', player: 'p1' });
+  assert.ok(refused(s, t));
+  assert.equal(E.availableChakra(t, 'p1'), 2);
 });
 
-// ---------- Combat ----------
+// ---------- Apparition ----------
 
-/** p1 a un Personnage prêt à attaquer (posé au tour précédent), c'est le tour 3 de p1. */
-function attackReady() {
-  let s = newGame();
-  let atk;
-  [s, atk] = put(s, 'p1', 'T-VANILLA', 'characters');
-  s = act(s, { type: 'endTurn', player: 'p1', at: 1 });
-  s = act(s, { type: 'endTurn', player: 'p2', at: 2 });
-  return [s, atk];
-}
-
-test('combat : une attaque non contrée sur le Leader fait perdre une Vie', () => {
-  let [s, atk] = attackReady();
-  s = act(s, { type: 'setPowerModifier', uid: atk, value: 2000 }); // 6000 contre 5000
-  const leader = zone(s, 'p2', 'leader')[0];
-  const life = zone(s, 'p2', 'life').length;
-  s = act(s, { type: 'declareAttack', player: 'p1', attacker: atk, target: leader });
-  assert.ok(s.battle, 'un combat est ouvert');
-  s = act(s, { type: 'block', player: 'p2', blocker: null });
-  s = act(s, { type: 'endCounters', player: 'p2' });
-  if (s.pending[0]?.kind === 'trigger') s = act(s, { type: 'resolveTrigger', player: 'p2', activate: false });
-  assert.equal(zone(s, 'p2', 'life').length, life - 1);
-  assert.equal(s.battle, undefined);
+it('apparition : la carte Apparition s\'incline, une seule apparition normale par tour', () => {
+  let s = soloGame({ assisted: true });
+  const uid = inHand(s, 'p1');
+  assert.ok(uid, 'un Personnage en main');
+  s = apply(s, { type: 'normalSummon', player: 'p1', uid });
+  assert.deepEqual(zones(s, 'p1').characters, [uid]);
+  assert.equal(s.cards[zones(s, 'p1').summon[0]].rested, true);
+  assert.equal(s.cards[uid].playedTurn, s.turn.number);
+  const other = inHand(s, 'p1');
+  const t = apply(s, { type: 'normalSummon', player: 'p1', uid: other });
+  assert.ok(refused(s, t), 'deuxième apparition normale refusée');
+  assert.equal(zones(t, 'p1').characters.length, 1);
+  // Le Refresh du tour suivant redresse la carte Apparition.
+  s = apply(s, { type: 'endTurn', player: 'p1' }, { type: 'endTurn', player: 'p2' });
+  assert.equal(s.cards[zones(s, 'p1').summon[0]].rested, false);
 });
 
-test('combat : puissance inférieure au Leader → aucun dégât', () => {
-  let [s, atk] = attackReady();
-  s = act(s, { type: 'setPowerModifier', uid: atk, value: -3000 }); // 1000 contre 5000
-  const leader = zone(s, 'p2', 'leader')[0];
-  const life = zone(s, 'p2', 'life').length;
-  s = act(s, { type: 'declareAttack', player: 'p1', attacker: atk, target: leader });
-  s = act(s, { type: 'block', player: 'p2', blocker: null });
-  s = act(s, { type: 'endCounters', player: 'p2' });
-  assert.equal(zone(s, 'p2', 'life').length, life);
+it('apparition : libre en bac à sable, EX refusé en mode assisté', () => {
+  let s = soloGame();
+  const hand = zones(s, 'p1').hand.filter((u) => E.cardDef(s.cards[u].cardId).type === 'Character');
+  s = apply(s, ...hand.slice(0, 2).map((uid) => ({ type: 'normalSummon', player: 'p1', uid })));
+  assert.equal(zones(s, 'p1').characters.length, 2);
+  // Personnage EX dans la main du mode assisté.
+  let a = soloGame({ assisted: true });
+  const ex = zones(a, 'p1').deck.find((u) => E.cardDef(a.cards[u].cardId).type === 'EX Character');
+  a = apply(a, { type: 'moveCard', uid: ex, to: { player: 'p1', zone: 'hand' } });
+  const b = apply(a, { type: 'normalSummon', player: 'p1', uid: ex });
+  assert.ok(refused(a, b));
+  assert.ok(zones(b, 'p1').hand.includes(ex));
 });
 
-test('combat : un Contre défaussé de la main ajoute sa valeur et peut sauver la Vie', () => {
-  let [s, atk] = attackReady();
-  s = act(s, { type: 'setPowerModifier', uid: atk, value: 0 });
-  // 4000 contre un Leader à 5000 : pas de dégât même sans contre ; on monte à 6000 puis on contre à +2000 ×2.
-  s = act(s, { type: 'setPowerModifier', uid: atk, value: 2000 });
-  let c1, c2;
-  [s, c1] = put(s, 'p2', 'T-COUNTER', 'hand');
-  [s, c2] = put(s, 'p2', 'T-COUNTER', 'hand');
-  const leader = zone(s, 'p2', 'leader')[0];
-  const life = zone(s, 'p2', 'life').length;
-  s = act(s, { type: 'declareAttack', player: 'p1', attacker: atk, target: leader });
-  s = act(s, { type: 'block', player: 'p2', blocker: null });
-  s = act(s, { type: 'counterCard', player: 'p2', uid: c1 });
-  assert.ok(zone(s, 'p2', 'trash').includes(c1));
-  s = act(s, { type: 'endCounters', player: 'p2' });
-  assert.equal(zone(s, 'p2', 'life').length, life, '5000 + 2000 ≥ 6000 : le coup est paré');
-  assert.ok(zone(s, 'p2', 'hand').includes(c2));
+// ---------- Support Area, déplacements ----------
+
+it('support : posé face cachée depuis la main, 5 au plus en mode assisté', () => {
+  let s = soloGame({ assisted: true });
+  s = apply(s, { type: 'draw', player: 'p1', count: 3 });
+  const hand = [...zones(s, 'p1').hand];
+  for (const uid of hand.slice(0, 5)) s = apply(s, { type: 'setSupport', player: 'p1', uid });
+  assert.equal(zones(s, 'p1').support.length, 5);
+  assert.ok(zones(s, 'p1').support.every((u) => !s.cards[u].faceUp));
+  const t = apply(s, { type: 'setSupport', player: 'p1', uid: hand[5] });
+  assert.ok(refused(s, t));
+  assert.equal(zones(t, 'p1').support.length, 5);
 });
 
-test('combat : un Personnage posé ce tour ne peut pas attaquer (sauf [Rush])', () => {
-  let s = newGame();
-  let uid;
-  [s, uid] = put(s, 'p1', 'T-VANILLA', 'hand');
-  s = act(s, { type: 'addDon', player: 'p1', count: 2 });
-  s = act(s, { type: 'playCard', player: 'p1', uid });
-  assert.ok(zone(s, 'p1', 'characters').includes(uid));
-  assert.notEqual(E.canAttack(s, 'p1', uid), null, 'refusé : posé ce tour');
+it('déplacement libre : face selon la zone, remise à neuf en quittant le terrain', () => {
+  let s = soloGame();
+  const uid = zones(s, 'p1').hand[0];
+  s = apply(s, { type: 'moveCard', uid, to: { player: 'p1', zone: 'characters' } });
+  assert.equal(s.cards[uid].faceUp, true);
+  s = apply(s, { type: 'setRested', uid, rested: true }, { type: 'setDamage', uid, value: 2 }, { type: 'setPowerModifier', uid, value: 3 });
+  assert.equal(E.currentPower(s, uid), E.cardDef(s.cards[uid].cardId).pow + 3);
+  s = apply(s, { type: 'moveCard', uid, to: { player: 'p1', zone: 'exclusion' } });
+  assert.deepEqual(zones(s, 'p1').exclusion, [uid]);
+  assert.equal(s.cards[uid].rested, false);
+  assert.equal(s.cards[uid].damage, 0);
+  assert.equal(s.cards[uid].powerModifier, 0);
+  s = apply(s, { type: 'moveCard', uid, to: { player: 'p1', zone: 'support' } });
+  assert.equal(s.cards[uid].faceUp, false);
+  s = apply(s, { type: 'moveCard', uid, to: { player: 'p1', zone: 'deck' }, index: 0 });
+  assert.equal(zones(s, 'p1').deck[0], uid);
+  s = apply(s, { type: 'shuffle', zone: { player: 'p1', zone: 'deck' }, seed: 4 });
+  assert.equal(zones(s, 'p1').deck.length, 26);
 });
 
-test('lecture des mots-clés : [Blocker] et [Rush]', () => {
-  let s = newGame();
-  let b, r, v;
-  [s, b] = put(s, 'p1', 'T-BLOCKER', 'characters');
-  [s, r] = put(s, 'p1', 'T-RUSH', 'characters');
-  [s, v] = put(s, 'p1', 'T-VANILLA', 'characters');
-  assert.equal(E.hasKeyword(s, s.cards[b], 'Blocker'), true);
-  assert.equal(E.hasKeyword(s, s.cards[r], 'Rush'), true);
-  assert.equal(E.hasKeyword(s, s.cards[v], 'Blocker'), false);
+// ---------- Vie, dégâts ----------
+
+it('vie : compteur du Leader ; à 0 la partie se termine en mode assisté', () => {
+  let s = soloGame();
+  s = apply(s, { type: 'changeLife', player: 'p2', delta: -2 });
+  assert.equal(s.players.p2.life, 13);
+  s = apply(s, { type: 'setLife', player: 'p2', value: 0 });
+  assert.equal(s.gameOver, undefined, 'bac à sable : pas de fin automatique');
+  let a = soloGame({ assisted: true });
+  a = apply(a, { type: 'changeLife', player: 'p2', delta: -15 });
+  assert.equal(a.players.p2.life, 0);
+  assert.equal(a.gameOver?.winner, 'p1');
 });
 
-// ---------- Annulation de la partie, abandon ----------
-
-test('abandon : la partie est terminée et ne bouge plus', () => {
-  let s = newGame();
-  s = act(s, { type: 'concede', player: 'p1' });
-  assert.ok(s.gameOver);
-  assert.equal(s.gameOver.winner, 'p2');
-  const after = act(s, { type: 'endTurn', player: 'p1', at: 1 });
-  assert.equal(after.turn.number, s.turn.number);
+it('dégâts : K.O. à HP atteints (mode assisté), effacés au Refresh', () => {
+  let s = soloGame({ assisted: true });
+  const uid = inHand(s, 'p1');
+  const hp = E.cardDef(s.cards[uid].cardId).hp;
+  s = apply(s, { type: 'normalSummon', player: 'p1', uid });
+  s = apply(s, { type: 'setDamage', uid, value: hp - 1 });
+  assert.equal(E.remainingHp(s, uid), 1);
+  s = apply(s, { type: 'endTurn', player: 'p1' }, { type: 'endTurn', player: 'p2' });
+  assert.equal(s.cards[uid].damage, 0, 'dégâts effacés au Refresh');
+  s = apply(s, { type: 'setDamage', uid, value: hp });
+  assert.ok(zones(s, 'p1').trash.includes(uid));
+  assert.ok(!zones(s, 'p1').characters.includes(uid));
 });
 
-// ---------- Lecture des textes de cartes (cardRules) ----------
-
-const kinds = (text) => E.parseEffect(text).map((st) => st.kind ?? st.op ?? st.type);
-
-test('parseEffect : une phrase simple donne au moins une étape', () => {
-  for (const text of [
-    'Draw 2 cards.',
-    'Draw 1 card and trash 1 card from your hand.',
-    'K.O. up to 1 of your opponent\'s Characters with a cost of 3 or less.',
-    'Give up to 1 of your opponent\'s Characters -2000 power during this turn.',
-    'Look at 5 cards from the top of your deck; reveal up to 1 {Straw Hat Crew} type card and add it to your hand. Then, place the rest at the bottom of your deck in any order.',
-    'Add up to 1 card from the top of your deck to the top of your Life cards.',
-    'Rest up to 1 of your opponent\'s Characters.',
-    'Set up to 2 of your DON!! cards as active.',
-  ]) {
-    assert.ok(E.parseEffect(text).length > 0, `aucune étape lue : « ${text} »`);
-  }
+it('incliner / redresser : readyAll redresse Leader, Personnages et Apparition', () => {
+  let s = soloGame();
+  const leader = zones(s, 'p1').leader[0];
+  const uid = inHand(s, 'p1');
+  s = apply(s, { type: 'normalSummon', player: 'p1', uid }, { type: 'setRested', uid: leader, rested: true }, { type: 'setRested', uid, rested: true });
+  s = apply(s, { type: 'readyAll', player: 'p1' });
+  assert.ok([leader, uid, zones(s, 'p1').summon[0]].every((u) => !s.cards[u].rested));
 });
 
-test('parseEffect : la lecture est stable (même texte → mêmes étapes)', () => {
-  const t = 'Draw 2 cards and trash 1 card from your hand.';
-  assert.deepEqual(E.parseEffect(t), E.parseEffect(t));
+// ---------- Historique, abandon ----------
+
+it('historique : Annuler revient à l\'état précédent, le chat est gardé', () => {
+  let session = E.createSession(soloGame());
+  const before = session.state;
+  session = E.dispatch(session, { type: 'draw', player: 'p1', count: 1 });
+  session = E.dispatch(session, { type: 'chat', player: 'p2', text: 'salut', at: 1 });
+  session = E.dispatch(session, { type: 'requestUndo', player: 'p1' });
+  assert.ok(session.state.undoRequest);
+  session = E.dispatch(session, { type: 'answerUndo', player: 'p2', accept: true });
+  assert.deepEqual(zones(session.state, 'p1').hand, zones(before, 'p1').hand);
+  assert.equal(session.state.chat.length, 1);
+  assert.ok(session.state.seq > before.seq);
+  assert.equal(session.state.undoRequest, undefined);
 });
 
-test('parseEffect : « Draw 2 cards » pioche bien 2 cartes', () => {
-  const steps = E.parseEffect('Draw 2 cards.');
-  assert.equal(steps.length, 1);
-  assert.match(JSON.stringify(steps[0]), /"count":2/);
-});
-
-test('parseFilter / matchesFilter : types, coût et nom', () => {
-  const data = card('X', { name: 'Zoro', cost: 3, subTypes: 'Straw Hat Crew', power: 5000 });
-  const f = (t) => E.parseFilter(t);
-  assert.equal(E.matchesFilter(data, f('{Straw Hat Crew} type Character card with a cost of 4 or less')), true);
-  assert.equal(E.matchesFilter(data, f('{Straw Hat Crew} type Character card with a cost of 2 or less')), false);
-  assert.equal(E.matchesFilter(data, f('{Navy} type card')), false);
-});
-
-test('effectText : le moment est lu en début de capacité seulement', () => {
-  const c = card('Y', { text: '[On Play] Draw 1 card. [When Attacking] Draw 2 cards.' });
-  assert.match(E.effectText(c, 'On Play') ?? '', /Draw 1/);
-  assert.match(E.effectText(c, 'When Attacking') ?? '', /Draw 2/);
-  assert.equal(E.effectText(c, 'Activate: Main'), null);
-});
-
-test('assistant : [On Play] « Draw 2 cards » pioche 2 cartes via activateEffect/applyEffect', () => {
-  let s = newGame();
-  let uid;
-  [s, uid] = put(s, 'p1', 'T-DRAW', 'characters');
-  const hand = zone(s, 'p1', 'hand').length;
-  s = act(s, { type: 'activateEffect', player: 'p1', uid, timing: 'On Play' });
-  assert.equal(s.pending[0]?.kind, 'effect');
-  s = act(s, { type: 'applyEffect', player: 'p1', op: { op: 'draw', count: 2 }, step: 0 });
-  assert.deepEqual(s.pending[0].done, [0]);
-  assert.equal(zone(s, 'p1', 'hand').length, hand + 2);
-  s = act(s, { type: 'finishEffect', player: 'p1' });
-  assert.equal(s.pending.length, 0, 'l\'effet se ferme');
+it('abandon : la partie est terminée et ne bouge plus', () => {
+  let s = apply(soloGame(), { type: 'concede', player: 'p1' });
+  assert.equal(s.gameOver?.winner, 'p2');
+  const hand = zones(s, 'p2').hand.length;
+  s = apply(s, { type: 'draw', player: 'p2', count: 1 });
+  assert.equal(zones(s, 'p2').hand.length, hand);
 });

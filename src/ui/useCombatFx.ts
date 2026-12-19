@@ -5,7 +5,7 @@
 // useCardFlights). Purement visuel : ne touche pas à l'état.
 
 import { useLayoutEffect, useRef } from 'react';
-import type { GameState } from '../game/types';
+import type { GameState } from '../legacy-op/game/types';
 
 /** Les vols de cartes déclenchés par le combat attendent cette date (performance.now()). */
 export const fx = { holdUntil: 0, /** L'écran de fin attend cette date (ralenti du dernier coup). */ outroUntil: 0 };

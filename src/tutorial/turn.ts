@@ -1,6 +1,6 @@
 // Chapitres « Un tour de jeu » et « Outils en partie ».
 
-import type { GameAction } from '../game/actions';
+import type { GameAction } from '../legacy-op/game/actions';
 import { lesson, playStep, type TutorialLesson } from './shared';
 
 const ROBIN = 'ST01-008'; // coût 3, sans effet

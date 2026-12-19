@@ -1,7 +1,7 @@
 // Replays enregistrés dans le compte (table Supabase `replays`, voir supabase/schema.sql).
 
-import type { ReplayData, ReplaySummary } from '../game/replay';
-import type { PlayerId } from '../game/types';
+import type { ReplayData, ReplaySummary } from '../legacy-op/game/replay';
+import type { PlayerId } from '../legacy-op/game/types';
 import { supabase } from './supabase';
 
 export interface ReplayRow extends ReplaySummary {

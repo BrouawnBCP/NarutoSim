@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { cardImageUrl, getCard } from '../cards/cardData';
 import { deckWarnings } from '../cards/deckList';
 import { deckSize, getDeckStore, type SavedDeck } from '../cards/deckStore';
-import { bracketRoundName, standings } from '../game/standings';
+import { bracketRoundName, standings } from '../legacy-op/game/standings';
 import type { Account } from '../net/account';
 import {
   cancelTournament,

@@ -1,5 +1,5 @@
 import { getCard } from '../cards/cardData';
-import type { GameState } from '../game/types';
+import type { GameState } from '../legacy-op/game/types';
 import { isTouchDevice } from './device';
 import { Dock, Thumb } from './RulesUI';
 

@@ -4,9 +4,9 @@
 // que lorsqu'il est actif.
 
 import { getCard } from '../cards/cardData';
-import type { CardInstance, CardStatus, GameState } from '../game/types';
-import { hasKeyword, hasTiming, type Keyword } from '../rules/cardRules';
-import { passiveImmune, type ImmunityKind } from '../rules/passives';
+import type { CardInstance, CardStatus, GameState } from '../legacy-op/game/types';
+import { hasKeyword, hasTiming, type Keyword } from '../legacy-op/rules/cardRules';
+import { passiveImmune, type ImmunityKind } from '../legacy-op/rules/passives';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 

@@ -3,7 +3,7 @@
 
 import { getCard, type CardData } from '../cards/cardData';
 import { DECK_SIZE } from '../cards/deckList';
-import { hasTiming, keywordsOf } from '../rules/cardRules';
+import { hasTiming, keywordsOf } from '../legacy-op/rules/cardRules';
 
 export function DeckAnalysis({ cards, warnings }: { /** Exemplaires par code (hors Leader). */ cards: Record<string, number>; warnings: string[] }) {
   const codes = Object.keys(cards);

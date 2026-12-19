@@ -12,9 +12,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent, type RefObject } from 'react';
 import { cardImageUrl, donImageUrl, getCard } from '../cards/cardData';
-import { DON_CARD_ID, type CardInstance, type GameState, type PlayerId, type ZoneId } from '../game/types';
-import { currentCost, handCostReduction, passivePower } from '../rules/cardRules';
-import { justPlayedNoRush } from '../game/reducer';
+import { DON_CARD_ID, type CardInstance, type GameState, type PlayerId, type ZoneId } from '../legacy-op/game/types';
+import { currentCost, handCostReduction, passivePower } from '../legacy-op/rules/cardRules';
+import { justPlayedNoRush } from '../legacy-op/game/reducer';
 import { CardBadges } from './CardBadges';
 import { sleeveBackground } from './sleeves';
 import { isTouchDevice, startLongPress, startTouchDrag } from './device';

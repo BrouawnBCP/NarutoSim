@@ -3,7 +3,7 @@
 // (70 % de pronostics justes sur des parties écartées de l'apprentissage). À refaire si features.ts
 // ou cette conduite changent.
 
-import type { GameState, PlayerId } from '../game/types';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 import { features } from './features';
 
 const HIDDEN: readonly number[][] = [

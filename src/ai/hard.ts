@@ -6,11 +6,11 @@
 // Tout part des parties imaginées : la décision ne dépend jamais des vraies cartes cachées.
 
 import { getCard } from '../cards/cardData';
-import type { GameAction } from '../game/actions';
+import type { GameAction } from '../legacy-op/game/actions';
 import { sameData } from '../game/clone';
-import { applyAction, availableBlockers, canAttack, canBeAttacked } from '../game/reducer';
-import type { GameState, PlayerId } from '../game/types';
-import { counterValue, currentPower, handCostReduction } from '../rules/cardRules';
+import { applyAction, availableBlockers, canAttack, canBeAttacked } from '../legacy-op/game/reducer';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
+import { counterValue, currentPower, handCostReduction } from '../legacy-op/rules/cardRules';
 import { accepted, activations, attackReactions, effectActions, keepForLater, mainEvent, worthPlayingStage } from './effects';
 import { winChance } from './evaluate';
 import { hardCandidates, hardDefense } from './hardPolicy';

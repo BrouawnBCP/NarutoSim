@@ -3,7 +3,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { cardImageUrl, getCard } from '../cards/cardData';
-import type { GameState, PlayerId } from '../game/types';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 import { bindingOf, useShortcuts } from './shortcuts';
 import { KeyName } from './ShortcutsDialog';
 

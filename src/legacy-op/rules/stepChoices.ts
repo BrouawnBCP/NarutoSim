@@ -2,7 +2,7 @@
 // (`EffectOp`) que le moteur recevrait. Module pur, partagé par l'assistant du joueur
 // (ui/RulesUI.tsx) et par l'IA adverse (ai/effects.ts). Aucun texte affiché ici.
 
-import { getCard } from '../cards/cardData';
+import { getCard } from '../../cards/cardData';
 import type { EffectOp } from '../game/actions';
 import { DON_CARD_ID, type CardInstance, type GameState, type Pending, type PlayerId } from '../game/types';
 import { cardNamed, checkCondition } from './passives';

@@ -4,7 +4,7 @@
 //   flèche de combat, voir `.battle-arrow` dans horizon.css).
 
 import { useLayoutEffect, useRef } from 'react';
-import { DON_CARD_ID, type GameState } from '../game/types';
+import { DON_CARD_ID, type GameState } from '../legacy-op/game/types';
 import { locations } from './useCardFlights';
 
 const FIELD = ['characters', 'leader', 'stage'];

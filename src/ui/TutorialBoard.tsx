@@ -4,10 +4,10 @@
 import { LangSwitch } from './LangSwitch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCard } from '../cards/cardData';
-import type { GameAction } from '../game/actions';
-import { applyAction, canAttack, canBeAttacked } from '../game/reducer';
-import type { GameState, ZoneId } from '../game/types';
-import { hasTiming } from '../rules/cardRules';
+import type { GameAction } from '../legacy-op/game/actions';
+import { applyAction, canAttack, canBeAttacked } from '../legacy-op/game/reducer';
+import type { GameState, ZoneId } from '../legacy-op/game/types';
+import { hasTiming } from '../legacy-op/rules/cardRules';
 import type { Gesture, TutorialLesson, TutorialUi } from '../tutorial/shared';
 import { CardSheet } from './CardSheet';
 import { DragGhost, Hand, Playmat, type BoardProps, type DragInfo } from './Board';

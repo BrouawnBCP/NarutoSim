@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { cardImageUrl, getCard, type CardData } from '../cards/cardData';
 import { drawOdds, HAND_SIZE, seenAtTurn } from '../cards/deckOdds';
 import { leaderEffect, leaderOdds } from '../cards/leaderOdds';
-import { hasTiming, keywordsOf } from '../rules/cardRules';
+import { hasTiming, keywordsOf } from '../legacy-op/rules/cardRules';
 import { CardPreview } from './CardPreview';
 import { useDialogOpen } from './inTour';
 

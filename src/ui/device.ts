@@ -19,7 +19,7 @@ export function usePhoneLayout(): boolean {
 }
 
 /** Écrans figés sur téléphone : seules leurs zones à défilement bougent. */
-const FIXED_SCREENS = '.app.game, .app.replays-page, .app.replay-viewer, .app.tutorial-menu, .home, .builder';
+const FIXED_SCREENS = '.cr-fenetre, .app.game, .app.replays-page, .app.replay-viewer, .app.tutorial-menu, .home, .builder';
 
 /** Appareil dont le pointeur principal est le doigt (un PC à écran tactile n'en fait pas partie). */
 export const isTouchDevice = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?? false;

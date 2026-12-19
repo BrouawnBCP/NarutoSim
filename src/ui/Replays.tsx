@@ -4,9 +4,9 @@
 import { LangSwitch } from './LangSwitch';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getCard } from '../cards/cardData';
-import { convertOptcgSimLog } from '../game/optcgsim';
-import { replayStates, type ReplayData } from '../game/replay';
-import type { GameState, PlayerId } from '../game/types';
+import { convertOptcgSimLog } from '../legacy-op/game/optcgsim';
+import { replayStates, type ReplayData } from '../legacy-op/game/replay';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 import {
   deleteReplay,
   listReplays,

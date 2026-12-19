@@ -6,10 +6,10 @@
 // La résolution des effets de cartes est dans ./effects.ts.
 
 import { getCard } from '../cards/cardData';
-import { newSeed, type GameAction } from '../game/actions';
-import { availableBlockers, canAttack, canBeAttacked } from '../game/reducer';
-import type { GameState, PlayerId } from '../game/types';
-import { counterValue, currentPower, damageReplacements, handCostReduction, hasKeyword } from '../rules/cardRules';
+import { newSeed, type GameAction } from '../legacy-op/game/actions';
+import { availableBlockers, canAttack, canBeAttacked } from '../legacy-op/game/reducer';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
+import { counterValue, currentPower, damageReplacements, handCostReduction, hasKeyword } from '../legacy-op/rules/cardRules';
 import {
   accepted,
   activations,

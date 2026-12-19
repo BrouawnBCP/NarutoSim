@@ -2,14 +2,14 @@
 // assistant d'effets, fin de partie et demande d'annulation.
 
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { autoMove } from '../rules/autoResolve';
+import { autoMove } from '../legacy-op/rules/autoResolve';
 import { cardImageUrl, donImageUrl, getCard } from '../cards/cardData';
-import type { EffectOp, GameAction } from '../game/actions';
-import { availableBlockers, opponentAttackEffects } from '../game/reducer';
-import { DON_CARD_ID, type GameState, type PlayerId } from '../game/types';
+import type { EffectOp, GameAction } from '../legacy-op/game/actions';
+import { availableBlockers, opponentAttackEffects } from '../legacy-op/game/reducer';
+import { DON_CARD_ID, type GameState, type PlayerId } from '../legacy-op/game/types';
 import type { PileMode } from './PileBrowser';
 import { isTouchDevice, startLongPress } from './device';
-import { checkCondition } from '../rules/passives';
+import { checkCondition } from '../legacy-op/rules/passives';
 import {
   counterValue,
   currentCost,
@@ -29,8 +29,8 @@ import {
   timingRestriction,
   type EffectChoice,
   type EffectStep,
-} from '../rules/cardRules';
-import { fitsBanner, defaultReturnDon, effectParts, mustDo, onTable, resolvingText, returnDonGroups, stepBlock, stepChoices, targetsOnTable, unfinished } from '../rules/stepChoices';
+} from '../legacy-op/rules/cardRules';
+import { fitsBanner, defaultReturnDon, effectParts, mustDo, onTable, resolvingText, returnDonGroups, stepBlock, stepChoices, targetsOnTable, unfinished } from '../legacy-op/rules/stepChoices';
 
 interface RulesProps {
   state: GameState;

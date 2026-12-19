@@ -6,7 +6,7 @@
 // Règle de prudence : une condition que le lecteur ne comprend pas n'est jamais considérée comme
 // remplie (le bonus n'est pas appliqué ; le joueur peut toujours poser un jeton ±1000 à la main).
 
-import { getCard } from '../cards/cardData';
+import { getCard } from '../../cards/cardData';
 import type { CardInstance, GameState, PlayerId } from '../game/types';
 import { combineCondition, wholeCondition, countThing, evalGeneric, normalizeCond } from './conditions';
 import { currentCost, matchesFilter, parseFilter, withGained, type SearchFilter } from './cardRules';

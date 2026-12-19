@@ -2,8 +2,8 @@
 // Le niveau Difficile réfléchit dans un fil à part (./hard.worker.ts) pour ne pas figer la page.
 
 import { useEffect, useState } from 'react';
-import type { GameAction } from '../game/actions';
-import type { GameState } from '../game/types';
+import type { GameAction } from '../legacy-op/game/actions';
+import type { GameState } from '../legacy-op/game/types';
 import { chooseAction, hasChoice, type AiLevel } from './player';
 import { thinkHard } from './thinker';
 

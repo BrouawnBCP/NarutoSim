@@ -3,7 +3,7 @@
 // leur propre animation (voir `.card` dans styles.css). Purement visuel : ne touche pas à l'état.
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { DON_CARD_ID, type GameState, type PlayerId, type ZoneId } from '../game/types';
+import { DON_CARD_ID, type GameState, type PlayerId, type ZoneId } from '../legacy-op/game/types';
 import { getCard } from '../cards/cardData';
 import { sleeveBackground } from './sleeves';
 import { fx } from './useCombatFx';

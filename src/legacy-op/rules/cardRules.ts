@@ -5,8 +5,8 @@
 // ces marqueurs de moment, puis on reconnaît les familles d'effets les plus courantes. Le reste
 // (conditions, coûts « You may … : », effets rares) est laissé au joueur, comme sur une vraie table.
 
-import { getCard, type CardData } from '../cards/cardData';
-import { cloneData } from '../game/clone';
+import { getCard, type CardData } from '../../cards/cardData';
+import { cloneData } from '../../game/clone';
 import type { BanKind, CardInstance, GameState, PlayerId } from '../game/types';
 import { cardNamed, checkCondition, handCounterBonus, normalizeKeywords, passiveCost, passiveEffects, sameName } from './passives';
 export { sameName };

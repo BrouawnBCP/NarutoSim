@@ -1,6 +1,6 @@
 // Chapitre « Jouer à deux » : messages rapides, sons et reconnexion.
 
-import type { GameAction } from '../game/actions';
+import type { GameAction } from '../legacy-op/game/actions';
 import { lesson, type TutorialLesson } from './shared';
 
 const reply: GameAction = { type: 'chat', player: 'p2', text: '', emote: 'luck', at: 1 };

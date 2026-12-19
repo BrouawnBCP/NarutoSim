@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getCard } from '../cards/cardData';
-import { logTime, peekOptcgSimLog } from '../game/optcgsim';
+import { logTime, peekOptcgSimLog } from '../legacy-op/game/optcgsim';
 import { locale } from '../i18n';
 import { canPickFolder, forgetFolder, logFiles, MAC_SUPPORT_PATH, onMac, pickFolder, savedFolder, SIM_LOG_PATH, type FolderHandle } from '../net/simLogFolder';
 import { copyText } from './clipboard';

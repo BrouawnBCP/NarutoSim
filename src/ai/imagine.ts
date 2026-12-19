@@ -5,8 +5,8 @@
 
 import { getCard, getCardsWhere, type CardData } from '../cards/cardData';
 import { cloneData } from '../game/clone';
-import { DON_CARD_ID, type GameState, type PlayerId } from '../game/types';
-import { stepChoices } from '../rules/stepChoices';
+import { DON_CARD_ID, type GameState, type PlayerId } from '../legacy-op/game/types';
+import { stepChoices } from '../legacy-op/rules/stepChoices';
 import { readEffect } from './effects';
 
 export type Random = () => number;

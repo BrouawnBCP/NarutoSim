@@ -11,9 +11,9 @@
 // jeton : l'hôte n'accepte que lui à la place de l'ancienne connexion.
 
 import Peer, { type DataConnection } from 'peerjs';
-import type { ActionEnvelope } from '../game/actions';
-import type { GameState, PlayerId } from '../game/types';
-import type { ReplayData, ReplaySummary } from '../game/replay';
+import type { ActionEnvelope } from '../legacy-op/game/actions';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
+import type { ReplayData, ReplaySummary } from '../legacy-op/game/replay';
 
 const ID_PREFIX = 'opsimu-';
 /** Signal de vie : fréquence d'envoi, et silence au-delà duquel l'adversaire est considéré parti. */

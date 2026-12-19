@@ -4,9 +4,9 @@
 // avant lui, et il ne lit que ce qu'un joueur verrait. Un Leader sans plan garde la conduite commune.
 
 import { getCard } from '../cards/cardData';
-import { canAttack, justPlayedNoRush } from '../game/reducer';
-import type { GameState, PlayerId } from '../game/types';
-import { currentPower, hasKeyword, usedThisTurn } from '../rules/cardRules';
+import { canAttack, justPlayedNoRush } from '../legacy-op/game/reducer';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
+import { currentPower, hasKeyword, usedThisTurn } from '../legacy-op/rules/cardRules';
 import { canFinish, holdValue } from './medium';
 import type { DeckPlan } from './planContext';
 

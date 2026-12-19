@@ -3,7 +3,7 @@
 // récupèrent ensuite avec `npm run reports`.
 
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
-import type { GameState, PlayerId } from '../game/types';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 import { supabase } from '../net/supabase';
 
 interface BugReportProps {

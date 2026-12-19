@@ -2,8 +2,8 @@
 // appariements et font avancer les rondes.
 
 import type { SavedDeck } from '../cards/deckStore';
-import type { StandingMatch, StandingPlayer } from '../game/standings';
-import type { PlayerId } from '../game/types';
+import type { StandingMatch, StandingPlayer } from '../legacy-op/game/standings';
+import type { PlayerId } from '../legacy-op/game/types';
 import { authErrorMessage, supabase } from './supabase';
 
 export type TournamentFormat = 'bracket' | 'swiss';

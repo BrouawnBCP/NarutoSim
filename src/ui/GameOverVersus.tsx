@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { cardImageUrl, getCard } from '../cards/cardData';
-import type { GameState, PlayerId } from '../game/types';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 import { leaderTint, PirateShip } from './Duel';
 import { fx } from './useCombatFx';
 

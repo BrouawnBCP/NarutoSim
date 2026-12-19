@@ -2,8 +2,8 @@
 // (navigateur trop ancien, erreur), le niveau Moyen joue à sa place : la partie ne reste pas bloquée.
 
 import { getCardsWhere } from '../cards/cardData';
-import type { GameAction } from '../game/actions';
-import type { GameState } from '../game/types';
+import type { GameAction } from '../legacy-op/game/actions';
+import type { GameState } from '../legacy-op/game/types';
 import type { ThinkRequest } from './hard.worker';
 import { chooseAction } from './player';
 

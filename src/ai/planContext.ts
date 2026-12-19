@@ -1,9 +1,9 @@
 // Le plan de jeu actif pendant que la conduite Difficile réfléchit (voir ./plans.ts). Les niveaux Facile
 // et Moyen n'en posent jamais : ./medium.ts et ./effects.ts gardent alors leurs choix habituels.
 
-import type { GameState, Pending, PlayerId } from '../game/types';
-import type { EffectStep } from '../rules/cardRules';
-import type { StepMove } from '../rules/stepChoices';
+import type { GameState, Pending, PlayerId } from '../legacy-op/game/types';
+import type { EffectStep } from '../legacy-op/rules/cardRules';
+import type { StepMove } from '../legacy-op/rules/stepChoices';
 
 export type EffectPending = Extract<Pending, { kind: 'effect' }>;
 

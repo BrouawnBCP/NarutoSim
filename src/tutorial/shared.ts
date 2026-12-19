@@ -1,9 +1,9 @@
 // Base des leçons jouées au clic : table préparée d'avance et description des étapes
 // (voir ui/Tutorial.tsx). Decks de démarrage ST01 (toi) et ST02 (adversaire).
 
-import type { GameAction } from '../game/actions';
-import { applyAction, createInitialState } from '../game/reducer';
-import type { GameState, PlayerId, ZoneId } from '../game/types';
+import type { GameAction } from '../legacy-op/game/actions';
+import { applyAction, createInitialState } from '../legacy-op/game/reducer';
+import type { GameState, PlayerId, ZoneId } from '../legacy-op/game/types';
 
 export const LEADER = { p1: 'ST01-001', p2: 'ST02-001' } as const;
 /** Cartes sans [Trigger] qui complètent les decks, les mains et les Vies. */

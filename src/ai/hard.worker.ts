@@ -2,7 +2,7 @@
 // répond par l'action à jouer.
 
 import { setCardDatabase, type CardData } from '../cards/cardData';
-import type { GameState } from '../game/types';
+import type { GameState } from '../legacy-op/game/types';
 import { hardAction } from './hard';
 
 export type ThinkRequest = { cards: CardData[] } | { id: number; state: GameState };

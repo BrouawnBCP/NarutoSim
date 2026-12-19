@@ -5,7 +5,7 @@
 // Le ralenti de victoire / défaite est dans useCombatFx (il fait corps avec l'animation du dernier coup).
 
 import { useLayoutEffect, useRef } from 'react';
-import type { GameState, PlayerId } from '../game/types';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
 import { fx } from './useCombatFx';
 
 const TURN_LIFE = 1500;

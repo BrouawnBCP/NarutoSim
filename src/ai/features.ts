@@ -2,8 +2,8 @@
 // De l'adversaire, seulement le terrain, la défausse et les NOMBRES de cartes.
 
 import { getCard } from '../cards/cardData';
-import type { GameState, PlayerId } from '../game/types';
-import { counterValue, currentPower, hasKeyword, hasTiming } from '../rules/cardRules';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
+import { counterValue, currentPower, hasKeyword, hasTiming } from '../legacy-op/rules/cardRules';
 
 const dataOf = (state: GameState, uid: string) => getCard(state.cards[uid]?.cardId ?? '');
 

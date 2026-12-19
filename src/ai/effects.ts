@@ -4,10 +4,10 @@
 // première étape utile : elle ne regarde jamais ce qu'une carte cachée y révélerait.
 
 import { getCard } from '../cards/cardData';
-import type { GameAction } from '../game/actions';
+import type { GameAction } from '../legacy-op/game/actions';
 import { cloneData, sameData } from '../game/clone';
-import { applyAction, canAttack, isFirstTurnOf, opponentAttackEffects } from '../game/reducer';
-import type { GameState, Pending, PlayerId } from '../game/types';
+import { applyAction, canAttack, isFirstTurnOf, opponentAttackEffects } from '../legacy-op/game/reducer';
+import type { GameState, Pending, PlayerId } from '../legacy-op/game/types';
 import {
   counterValue,
   currentCost,
@@ -28,9 +28,9 @@ import {
   usedThisTurn,
   type EffectStep,
   type Keyword,
-} from '../rules/cardRules';
-import { checkCondition } from '../rules/passives';
-import { defaultReturnDon, effectParts, mandatoryPending, returnDonGroups, stepBlock, stepChoices } from '../rules/stepChoices';
+} from '../legacy-op/rules/cardRules';
+import { checkCondition } from '../legacy-op/rules/passives';
+import { defaultReturnDon, effectParts, mandatoryPending, returnDonGroups, stepBlock, stepChoices } from '../legacy-op/rules/stepChoices';
 import { activePlan } from './planContext';
 
 type Effect = Extract<Pending, { kind: 'effect' }>;

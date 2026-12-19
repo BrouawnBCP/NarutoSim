@@ -1,0 +1,98 @@
+// Réglages des règles du NARUTO CARD GAME (docs/REGLES.md, section 10).
+//
+// Toute règle incertaine est un réglage ici, jamais une constante en dur dans le moteur : quand le
+// livret officiel sortira, on corrige la valeur par défaut. Une table peut aussi surcharger un réglage
+// (`settings.rules`), ce qui reste sérialisable et identique chez les deux joueurs.
+
+import type { SupportTiming } from '../game/catalog';
+
+/** Fiabilité d'une règle : officiel, démos, règles communautaires, inconnu. */
+export type Reliability = 'O' | 'D' | 'C' | '?';
+
+export interface RulesConfig {
+  /** Taille du deck principal (hors Leader, Chakra et Apparition). */
+  deckSize: number;
+  /** Taille des decks de démo. */
+  demoDeckSize: number;
+  copyLimit: number;
+  /** Main de départ. */
+  handSize: number;
+  /** Qui peut faire un mulligan (toute la main, une fois). */
+  mulligan: 'secondOnly' | 'both' | 'none';
+  /** Pioche du premier tour de chaque joueur. */
+  firstTurnDraw: { first: number; second: number };
+  /** Pioche des tours suivants. */
+  drawPerTurn: number;
+  /** Attaque possible pendant son propre premier tour. */
+  firstTurnAttack: boolean;
+  characterLimit: number;
+  supportLimit: number;
+  /** Nombre de cartes Chakra posées en début de partie. */
+  chakraCount: number;
+  /** Apparitions normales (carte Apparition) par tour. */
+  normalSummonsPerTurn: number;
+  /** Moment où les dégâts des Personnages s'effacent. */
+  damageClearsAt: 'refresh' | 'endOfTurn' | 'never';
+  /** [Recovery] du Leader : à partir de ce tour du joueur (1 = son premier tour). */
+  recoveryFromTurn: number;
+  /** Soutien activé depuis la main : seulement pendant son tour, avec ces moments. */
+  supportFromHand: { ownTurnOnly: boolean; timings: SupportTiming[] };
+  /** Un Personnage déjà en jeu peut-il activer son Soutien ? */
+  supportFromFieldCharacter: boolean;
+  /** Une apparition EX consomme-t-elle la carte Apparition ? */
+  exUsesSummonCard: boolean;
+  /** Piocher dans un deck vide fait perdre la partie. */
+  deckOutLoses: boolean;
+  /** Vie d'un Leader dont la carte n'indique rien. */
+  defaultLife: number;
+}
+
+export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
+  deckSize: 50,
+  demoDeckSize: 30,
+  copyLimit: 3,
+  handSize: 5,
+  mulligan: 'secondOnly',
+  firstTurnDraw: { first: 1, second: 2 },
+  drawPerTurn: 2,
+  firstTurnAttack: false,
+  characterLimit: 5,
+  supportLimit: 5,
+  chakraCount: 5,
+  normalSummonsPerTurn: 1,
+  damageClearsAt: 'refresh',
+  recoveryFromTurn: 2,
+  supportFromHand: { ownTurnOnly: true, timings: ['yourMain', 'quick'] },
+  supportFromFieldCharacter: false,
+  exUsesSummonCard: false,
+  deckOutLoses: true,
+  defaultLife: 15,
+});
+
+/** Fiabilité de chaque réglage (affichable dans l'interface, et rappel pour le jour du livret). */
+export const RULES_RELIABILITY: Readonly<Record<keyof RulesConfig, Reliability>> = Object.freeze({
+  deckSize: 'O',
+  demoDeckSize: 'D',
+  copyLimit: 'C',
+  handSize: 'D',
+  mulligan: 'D',
+  firstTurnDraw: 'C',
+  drawPerTurn: 'D',
+  firstTurnAttack: 'D',
+  characterLimit: 'C',
+  supportLimit: 'O',
+  chakraCount: 'O',
+  normalSummonsPerTurn: 'O',
+  damageClearsAt: 'C',
+  recoveryFromTurn: 'O',
+  supportFromHand: 'C',
+  supportFromFieldCharacter: '?',
+  exUsesSummonCard: 'C',
+  deckOutLoses: '?',
+  defaultLife: '?',
+});
+
+/** Réglages effectifs : les valeurs par défaut, surchargées par celles de la table. */
+export function resolveRules(overrides?: Partial<RulesConfig>): RulesConfig {
+  return { ...RULES, ...overrides };
+}

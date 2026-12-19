@@ -5,11 +5,11 @@
 // Les valeurs sont des points sans unité : seules leurs comparaisons comptent.
 
 import { getCard } from '../cards/cardData';
-import { newSeed, type GameAction } from '../game/actions';
-import { applyAction, availableBlockers, canAttack, canBeAttacked } from '../game/reducer';
-import type { GameState, PlayerId } from '../game/types';
-import { counterValue, currentPower, damageReplacements, effectText, handCostReduction, hasKeyword, hasTiming, mainText, usedThisTurn } from '../rules/cardRules';
-import { passiveImmune } from '../rules/passives';
+import { newSeed, type GameAction } from '../legacy-op/game/actions';
+import { applyAction, availableBlockers, canAttack, canBeAttacked } from '../legacy-op/game/reducer';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
+import { counterValue, currentPower, damageReplacements, effectText, handCostReduction, hasKeyword, hasTiming, mainText, usedThisTurn } from '../legacy-op/rules/cardRules';
+import { passiveImmune } from '../legacy-op/rules/passives';
 import {
   accepted,
   activations,

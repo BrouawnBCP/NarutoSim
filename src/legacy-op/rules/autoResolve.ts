@@ -3,7 +3,7 @@
 // Tout ce qui est facultatif (« up to », « you may », coûts) est demandé, sauf le coût sans choix
 // d'une capacité [Activate: Main].
 
-import { getCard } from '../cards/cardData';
+import { getCard } from '../../cards/cardData';
 import type { EffectOp } from '../game/actions';
 import type { GameState, Pending } from '../game/types';
 import { liveStep, parseChoice, parseEffect, parseRevealFromHand, parseRevealTop, timingRestriction, type EffectStep } from './cardRules';

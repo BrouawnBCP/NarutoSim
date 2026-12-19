@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { EMOTE_COOLDOWN, EMOTES, findEmote } from '../game/emotes';
-import type { ChatMessage, PlayerId } from '../game/types';
+import type { ChatMessage, PlayerId } from '../legacy-op/game/types';
 import { sfxEmote } from './sfx';
 
 const MUTE_KEY = 'opsimu.emotesMuted';

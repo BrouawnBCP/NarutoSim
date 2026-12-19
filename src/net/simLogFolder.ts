@@ -2,7 +2,7 @@
 // le joueur désigne le dossier une fois (Chrome, Edge, Opera), le navigateur nous en laisse un accès en
 // lecture, gardé dans IndexedDB. Les fichiers sont lus sur place et ne sont envoyés nulle part.
 
-import { logTime } from '../game/optcgsim';
+import { logTime } from '../legacy-op/game/optcgsim';
 
 /** Emplacement habituel sous Windows, à coller dans la fenêtre de choix du dossier. */
 export const SIM_LOG_PATH = '%USERPROFILE%\\AppData\\LocalLow\\Batsu\\OPTCGSim';

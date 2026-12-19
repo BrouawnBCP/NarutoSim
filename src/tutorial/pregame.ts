@@ -1,7 +1,7 @@
 // Chapitre « Avant la partie » : lancer de dés, premier joueur, mulligan (vrais écrans).
 
-import { applyAction, createInitialState } from '../game/reducer';
-import type { GameState } from '../game/types';
+import { applyAction, createInitialState } from '../legacy-op/game/reducer';
+import type { GameState } from '../legacy-op/game/types';
 import { FILLER, LEADER, type TutorialLesson } from './shared';
 
 const DECK = ['ST01-006', 'ST01-008', 'ST01-009', 'ST01-010', 'ST01-011', 'ST01-015', 'ST01-017'];

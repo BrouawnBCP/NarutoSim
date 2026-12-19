@@ -41,7 +41,7 @@ mkdirSync(out, { recursive: true });
 const bundle = join(out, 'engine.mjs');
 await build({
   stdin: {
-    contents: `export * from './src/cards/cardData.ts'; export * from './src/rules/cardRules.ts';`,
+    contents: `export * from './src/cards/cardData.ts'; export * from './src/legacy-op/rules/cardRules.ts';`,
     resolveDir: root,
     loader: 'ts',
   },

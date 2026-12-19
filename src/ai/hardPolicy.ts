@@ -3,10 +3,10 @@
 // (voir ./hard.ts). Rapide, sans simulation ; elle ne lit que ce qu'un joueur verrait.
 
 import { getCard } from '../cards/cardData';
-import type { GameAction } from '../game/actions';
-import { availableBlockers, justPlayedNoRush } from '../game/reducer';
-import type { GameState, PlayerId } from '../game/types';
-import { currentPower, effectText, hasKeyword } from '../rules/cardRules';
+import type { GameAction } from '../legacy-op/game/actions';
+import { availableBlockers, justPlayedNoRush } from '../legacy-op/game/reducer';
+import type { GameState, PlayerId } from '../legacy-op/game/types';
+import { currentPower, effectText, hasKeyword } from '../legacy-op/rules/cardRules';
 import { attackReactions } from './effects';
 import { boardValue, cheapestCounters, mediumCandidates, myCounters, neededCounter, type AttackStyle, type Counter } from './medium';
 import { activePlan, withPlan, type PlanStyle } from './planContext';

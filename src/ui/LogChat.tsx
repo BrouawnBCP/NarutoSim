@@ -1,7 +1,7 @@
 // Colonne de droite : journal de la partie (coloré par type d'événement) et chat entre joueurs.
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { GameState, LogEntry, PlayerId } from '../game/types';
+import type { GameState, LogEntry, PlayerId } from '../legacy-op/game/types';
 import { locale } from '../i18n';
 
 type LogKind =
