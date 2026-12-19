@@ -1,0 +1,709 @@
+/*
+ * Charte « Horizon » : écran de jeu (.app). Chargée après styles.css, qu'elle surcharge.
+ * Pour revenir à l'ancien habillage : étiquette git « avant-horizon ».
+ */
+
+.app {
+  --nuit: #080c22;
+  --or: #f2b84b;
+  --or-clair: #ffe3a1;
+  --braise: #ff5a36;
+  --lagon: #4fd6e8;
+  --bg: #0b1030;
+  --surface: #151d4a;
+  --border: rgba(255, 227, 161, 0.24);
+  --text: #f3efe6;
+  --muted: #b3bada;
+  --accent: #ff7a52;
+  --card: #26305c;
+  --gold: rgba(255, 227, 161, 0.3);
+  --gold-text: rgba(255, 236, 196, 0.85);
+  --display: 'Kanit', 'Barlow Semi Condensed', sans-serif;
+  --panel: linear-gradient(165deg, rgba(24, 32, 76, 0.93), rgba(8, 12, 34, 0.95));
+  --cut: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  --side-left: clamp(200px, 15vw, 420px);
+  --side-right: clamp(200px, 14vw, 340px);
+
+  color-scheme: dark;
+  color: var(--text);
+  font-family: 'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight: 500;
+  /* Décor : le coucher de soleil de l'accueil, horizon sur la ligne de combat. */
+  background:
+    linear-gradient(180deg, rgba(8, 12, 34, 0.82), rgba(10, 14, 44, 0.42) 32%, rgba(20, 14, 40, 0.05) 46%, rgba(10, 14, 44, 0.45) 66%, rgba(6, 9, 28, 0.9)),
+    var(--site-bg) center 44% / cover,
+    var(--nuit);
+}
+
+/* La taille des cartes dépend des largeurs de colonnes : recalculée avec celles d'Horizon.
+   La main chevauche moins le tapis : elle demande un peu plus de hauteur. */
+.app .table {
+  /* Écart entre les deux tapis : sur PC, la place des bandeaux de ciblage et de combat. */
+  --horizon: 10px;
+  --cw: clamp(40px, min(calc((100vh - 86px - var(--horizon)) / 8.75), calc((100vw - var(--side-left) - var(--side-right) - 170px) / 9.6)), 170px);
+  --cw-root: var(--cw);
+  --ch: calc(var(--cw) * 1.4);
+}
+@media (pointer: fine) {
+  .app .table { --horizon: 40px; }
+  .app .playmat { row-gap: var(--horizon); }
+  /* La ligne d'horizon au milieu de l'écart. */
+  .app .mat.theirs::after { translate: 0 calc(var(--horizon) / 2); }
+  .app .battle-panel { min-height: 0; padding-block: 0.2rem; }
+  .app .battle-panel button { min-height: 34px; }
+}
+
+/* ---------- Boutons biseautés ---------- */
+
+.app .topbar button,
+.app .turn .undo,
+.app .manual-actions button,
+.app .sort-hand,
+.app .chat-form button {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--text);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 600;
+  text-transform: uppercase;
+  transition: background 0.15s;
+}
+
+.app .topbar button:hover:not(:disabled),
+.app .manual-actions button:hover:not(:disabled),
+.app .sort-hand:hover:not(:disabled),
+.app .chat-form button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.app button:focus-visible,
+.app input:focus-visible,
+.app select:focus-visible {
+  outline: 2px solid var(--lagon);
+  outline-offset: -2px;
+}
+
+/* Actions manuelles : colonnes à la taille du libellé, sinon « Mélanger » dépasse. */
+@media (pointer: fine) {
+  .app .manual-actions { grid-template-columns: repeat(4, auto); gap: 3px; }
+  .app .manual-actions button { padding-inline: 0; font-size: 0.64rem; }
+}
+
+/* ---------- Barre du haut ---------- */
+
+.app .logo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.app .logo span { color: var(--or); margin-left: -0.4rem; }
+.app .logo svg { width: 1.45em; height: 1.45em; }
+.app .net { font-weight: 600; }
+
+.app .assist-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+.app .assist-switch input {
+  appearance: none;
+  position: relative;
+  width: 38px;
+  height: 21px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.app .assist-switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.15s;
+}
+.app .assist-switch input:checked { background: #1fa7bd; }
+.app .assist-switch input:checked::after { translate: 17px 0; }
+
+.app .settings-menu { background: var(--surface); }
+.app .settings-menu button { clip-path: none; text-transform: none; font-style: normal; border-radius: 6px; }
+
+/* ---------- Colonne de gauche : plaques et aperçu ---------- */
+
+.app .player-name {
+  gap: 0.7rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.app .medallion {
+  flex: none;
+  width: clamp(52px, 8.5vh, 92px);
+  aspect-ratio: 1;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, #fff0bd, #a96511, #f2b84b, #7a4a0d, #fff0bd);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+}
+.app .medallion > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--nuit);
+  border-radius: 50%;
+  background: var(--surface) 50% 16% / 190% no-repeat;
+}
+.app .player-name.active .medallion { box-shadow: 0 0 26px rgba(242, 184, 75, 0.8); }
+.app .plate-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-shadow: 0 1px 4px #000;
+}
+.app .plate-info > strong {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.app .player-name.mine .plate-info > strong { color: var(--or-clair); }
+.app .life-pips { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
+.app .life-pips i {
+  width: 18px;
+  height: 8px;
+  transform: skewX(-24deg);
+  background: linear-gradient(#ff8a5c, #d9301a);
+  box-shadow: 0 0 8px rgba(255, 90, 54, 0.7);
+}
+.app .life-pips i.lost { background: rgba(255, 255, 255, 0.2); box-shadow: none; }
+.app .plate-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.app .hand-count { background: rgba(8, 12, 34, 0.85); color: var(--text); }
+
+/* Emotes : bulle près de la plaque de celui qui parle. */
+.app .player-name { position: relative; }
+.app .emote-bubble {
+  position: absolute;
+  left: clamp(40px, 6vh, 70px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 16px;
+  background: #fdf6e3;
+  color: #14193d;
+  font-size: 1.05rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  animation: emote-pop 0.25s ease-out;
+}
+.app .emote-bubble i { font-style: normal; font-size: 1.5rem; }
+.app .emote-bubble::after { content: ''; position: absolute; left: 14px; border: 8px solid transparent; }
+.app .player-name.theirs .emote-bubble { top: calc(100% + 6px); }
+.app .player-name.theirs .emote-bubble::after { bottom: 100%; border-bottom-color: #fdf6e3; }
+.app .player-name.mine .emote-bubble { bottom: calc(100% + 6px); }
+.app .player-name.mine .emote-bubble::after { top: 100%; border-top-color: #fdf6e3; }
+@keyframes emote-pop { from { opacity: 0; scale: 0.6; } }
+
+/* En-tête du chat : le titre, puis une icône par message rapide (deux rangées de cinq). */
+.app .chat-head { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
+.app .chat-head h3 { border-bottom: 0; }
+.app .emote-bar { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; padding: 2px 6px 2px 0; }
+.app .emote-bar button {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.app .emote-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+.app .emote-bar button:disabled { opacity: 0.4; }
+
+.app .preview {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 227, 161, 0.4);
+  font-size: 0.92rem;
+}
+.app .preview.empty { background: rgba(8, 12, 34, 0.5); }
+.app .preview h3 {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+/* ---------- Tapis : zones à coins dorés (les miennes) et lagon (adverses) ---------- */
+
+.app .playmat {
+  background: none;
+  box-shadow: none;
+}
+.app .mat .zone {
+  --coin: var(--or);
+  border-color: rgba(255, 227, 161, 0.28);
+  border-radius: 6px;
+  background-color: rgba(8, 12, 38, 0.5);
+  background-image:
+    linear-gradient(var(--coin), var(--coin)), linear-gradient(var(--coin), var(--coin)),
+    linear-gradient(var(--coin), var(--coin)), linear-gradient(var(--coin), var(--coin));
+  background-position: 0 0, 0 0, 100% 100%, 100% 100%;
+  background-size: 16px 2px, 2px 16px, 16px 2px, 2px 16px;
+  background-repeat: no-repeat;
+}
+.app .mat.theirs .zone { --coin: var(--lagon); border-color: rgba(79, 214, 232, 0.28); }
+.app .mat.skinned .zone { background-color: rgba(8, 14, 34, 0.18); }
+.app .zone-label {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  opacity: 0.6;
+  text-shadow: 0 1px 4px #000;
+}
+/* Ligne d'horizon entre les deux camps. */
+.app .mat.theirs {
+  position: relative;
+  border-bottom: 0;
+}
+.app .mat.theirs::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--or-clair) 20%, #fff 50%, var(--or-clair) 80%, transparent);
+  box-shadow: 0 0 20px 3px rgba(255, 190, 80, 0.7);
+}
+
+.app .power {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+}
+.app .pile-count {
+  min-width: 30px;
+  padding: 0 0.45rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--nuit);
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.app .don-total,
+.app .hand-count { border: 0; background: var(--nuit); }
+
+/* Mise en évidence : doré = attaquant, braise = cible, lagon = jouable. */
+.app .card.attack-source,
+.app .card.battle-attacker {
+  outline: 3px solid var(--or-clair);
+  box-shadow: 0 0 24px 5px rgba(242, 184, 75, 0.8);
+}
+.app .card.attack-target { outline: 3px dashed var(--braise); box-shadow: 0 0 20px 3px rgba(255, 90, 54, 0.6); }
+.app .card.battle-target { outline: 3px solid var(--braise); box-shadow: 0 0 24px 5px rgba(255, 90, 54, 0.8); }
+
+/* La main chevauche moins le tapis, pour laisser les zones lisibles. */
+.app .hand.mine { margin-top: calc(var(--ch) * -0.22); }
+.app .hand.mine .card-slot.playable > .card {
+  box-shadow: 0 0 0 2px var(--lagon), 0 0 16px 2px rgba(79, 214, 232, 0.75);
+}
+
+.battle-arrow {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 25;
+  pointer-events: none;
+}
+.battle-arrow-line {
+  fill: none;
+  stroke: url(#battle-arrow-fill);
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-dasharray: 26 8;
+  filter: drop-shadow(0 0 8px #ff5a36);
+  animation: arrow-flow 0.7s linear infinite;
+}
+.battle-arrow-head { fill: #ff3d1f; filter: drop-shadow(0 0 8px #ff5a36); }
+@keyframes arrow-flow { to { stroke-dashoffset: -34; } }
+@media (prefers-reduced-motion: reduce) {
+  .battle-arrow-line { animation: none; }
+}
+
+/* Trait d'un effet vers ses cibles (voir ui/useCardFx.ts) : la flèche de combat en plus fin, qui s'efface. */
+.target-link { z-index: 61; animation: target-link-life 0.9s ease-out both; }
+.target-link .battle-arrow-line { stroke-width: 6; }
+@keyframes target-link-life {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Ambiance (voir ui/useAmbiance.ts). Les calques sont dans <body> : les variables de .app n'y sont pas, d'où les valeurs en dur. */
+
+/* Début de tour : filet doré sur l'horizon et panneau aux coins coupés, comme la colonne de droite. */
+.fx-turn {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0;
+  z-index: 55;
+  pointer-events: none;
+  --accent: #f2b84b;
+  --accent-light: #ffe3a1;
+  --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+.fx-turn.theirs { --accent: #4fd6e8; --accent-light: #c9f4fa; }
+.fx-turn-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent) 25%, var(--accent-light) 50%, var(--accent) 75%, transparent);
+  transform-origin: 50% 50%;
+  animation: fx-turn-line 1.5s ease-out both;
+}
+.fx-turn-panel {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  padding: 2px;
+  background: linear-gradient(160deg, var(--accent-light), var(--accent) 45%, rgba(255, 227, 161, 0.35));
+  clip-path: var(--cut);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  animation: fx-turn-panel 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.fx-turn-in {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.55rem 2.2rem 0.6rem 1.8rem;
+  background: linear-gradient(165deg, rgba(24, 32, 76, 0.96), rgba(8, 12, 34, 0.97));
+  clip-path: var(--cut);
+  font-family: 'Kanit', 'Barlow Semi Condensed', sans-serif;
+  text-transform: uppercase;
+  color: #f3efe6;
+  white-space: nowrap;
+}
+.fx-turn-in small { font-size: 1rem; font-weight: 500; letter-spacing: 0.22em; color: rgba(255, 236, 196, 0.85); }
+.fx-turn-in b { font-size: 2.6rem; font-weight: 700; line-height: 1; color: var(--accent-light); font-variant-numeric: tabular-nums; }
+.fx-turn-in span { font-size: 1.15rem; font-weight: 600; letter-spacing: 0.12em; color: var(--accent); }
+@keyframes fx-turn-line {
+  0% { opacity: 0; transform: scaleX(0); }
+  22% { opacity: 1; transform: scaleX(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes fx-turn-panel {
+  0% { opacity: 0; translate: -90px -50%; }
+  22% { opacity: 1; translate: -50% -50%; }
+  78% { opacity: 1; translate: -46% -50%; }
+  100% { opacity: 0; translate: 10% -50%; }
+}
+
+/* Leader qui perd de la Vie : rougeur sur sa carte, plus vive quand il lui en reste peu ; à 1, deux battements. */
+.fx-leader-hurt,
+.fx-leader-heal {
+  position: fixed;
+  z-index: 58;
+  pointer-events: none;
+  border-radius: 7px;
+}
+.fx-leader-hurt.l3 { box-shadow: inset 0 0 14px 3px rgba(255, 70, 40, 0.75); animation: fx-hurt 0.8s ease-out both; }
+.fx-leader-hurt.l2 { box-shadow: inset 0 0 22px 6px rgba(255, 50, 30, 0.9), 0 0 14px 2px rgba(255, 60, 40, 0.6); animation: fx-hurt 0.9s ease-out both; }
+.fx-leader-hurt.l1 { box-shadow: inset 0 0 26px 8px rgba(255, 30, 20, 0.95), 0 0 20px 4px rgba(255, 50, 30, 0.75); animation: fx-beat 1.6s ease-in-out both; }
+.fx-leader-heal { box-shadow: inset 0 0 16px 3px rgba(79, 214, 232, 0.8), 0 0 14px 2px rgba(79, 214, 232, 0.55); animation: fx-hurt 0.9s ease-out both; }
+@keyframes fx-hurt {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes fx-beat {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  28% { opacity: 0.35; }
+  42% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Victoire / défaite : tout s'assombrit autour de la carte qui encaisse le dernier coup (voir ui/useCombatFx.ts). */
+.fx-outro {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--cx) var(--cy), transparent 0, transparent var(--r), rgba(8, 12, 34, 0.82) calc(var(--r) * 2.2));
+  animation: fx-outro 1.2s ease-out both;
+}
+@keyframes fx-outro {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-turn, .fx-leader-hurt, .fx-leader-heal, .fx-outro { display: none; }
+}
+
+/* ---------- Colonne de droite : tour, boussole, journal ---------- */
+
+.app .turn,
+.app .turn.my-turn {
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+  text-shadow: 0 1px 6px #000;
+}
+.app .turn-number {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.app .turn-number em { font-style: inherit; color: var(--or); }
+
+.app .compass {
+  position: relative;
+  width: min(100%, 30vh, 230px);
+  aspect-ratio: 1;
+}
+.app .compass > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.compass-face { fill: rgba(8, 12, 34, 0.85); stroke: #f2b84b; stroke-width: 1.5; }
+.compass-ticks { fill: none; stroke: #f2b84b; stroke-width: 7; stroke-dasharray: 1 8.84; opacity: 0.6; }
+.compass-arc { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 7; transition: stroke 0.25s; }
+.compass-arc.done { stroke: #a9701f; }
+.compass-arc.current { stroke: #ffe3a1; }
+
+.app .compass .end-turn {
+  position: absolute;
+  inset: 16%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #ff9a52, #e0381b 55%, #8c1608);
+  box-shadow: 0 0 0 4px #1a0d12, 0 0 34px rgba(255, 90, 54, 0.75), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.app .compass .end-turn > span {
+  font-family: var(--display);
+  font-size: clamp(0.95rem, 2.6vh, 1.55rem);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.app .compass .end-turn small { font-size: 0.78rem; font-weight: 700; line-height: 1.1; }
+.app .compass .end-turn .key-space { margin: 0; font-size: 0.62rem; line-height: 1.3; }
+.app .compass .end-turn:hover:not(:disabled) { filter: brightness(1.14); }
+.app .compass .end-turn:disabled {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 30%, #4a548a, #262e5c 55%, #121736);
+  box-shadow: 0 0 0 4px #1a0d12, inset 0 2px 0 rgba(255, 255, 255, 0.2);
+  color: var(--muted);
+}
+
+.app .attack-hint { background: rgba(120, 28, 12, 0.85); border-color: var(--braise); }
+.app .deck-panel,
+.app .side-panel {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 227, 161, 0.4);
+}
+.app .side-panel h3 {
+  font-family: var(--display);
+  font-size: 0.9rem;
+  font-style: italic;
+  font-weight: 800;
+  color: var(--text);
+}
+.app .log { font-size: 0.9rem; }
+.app .chat-form input { border: 0; background: rgba(255, 255, 255, 0.11); }
+
+/* ---------- Fenêtres de jeu ---------- */
+
+/* Bandeau de combat, à cheval sur la ligne d'horizon (position calculée par BattlePanel). */
+.app .battle-panel {
+  position: fixed;
+  top: 50%;
+  right: 1rem;
+  z-index: 40;
+  translate: 0 -50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  min-height: 54px;
+  padding: 0.35rem 0.55rem 0.35rem 1rem;
+  clip-path: var(--cut);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 227, 161, 0.5);
+  animation: battle-bar-in 0.2s ease-out;
+}
+@keyframes battle-bar-in { from { opacity: 0; translate: 24px -50%; } }
+.app .battle-score { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.app .battle-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+}
+.app .battle-numbers small { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; }
+.app .battle-power { font-size: 1.6rem; cursor: default; }
+.app .battle-power.attack { color: var(--or-clair); }
+.app .battle-power.defense { color: #ff8a6e; }
+.app .battle-verdict {
+  padding: 0;
+  background: none;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.app .battle-verdict.hit { color: #ff8a6e; }
+.app .battle-verdict.safe { color: #6fe39b; }
+.app .battle-panel .battle-info {
+  display: flex;
+  flex-direction: column;
+  max-width: 13rem;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.app .battle-panel.my-move .battle-info > span { color: var(--text); }
+.app .battle-panel .battle-info small { color: var(--or-clair); }
+.app .battle-panel button {
+  min-height: 40px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.app .battle-resolve { background: linear-gradient(#ffe3a1, #ef9f2c); color: #2a1500; }
+.app .battle-reaction {
+  max-width: 15rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+.app .battle-confirm { background: linear-gradient(#a5f0fb, #2fb8cf); color: #042a33; }
+.app .battle-clear { background: rgba(255, 255, 255, 0.14); color: var(--text); }
+.app .battle-preview { font-size: 1.1rem; color: var(--lagon); }
+.app .battle-panel button:hover { filter: brightness(1.12); }
+@media (prefers-reduced-motion: reduce) {
+  .app .battle-panel { animation: none; }
+}
+
+/* Défense : cartes cliquables (Bloqueurs, Contres) allumées, le reste de la main s'efface. */
+.app .card.battle-blocker,
+.app .hand.mine .card.battle-counter {
+  cursor: pointer;
+  outline: 3px solid var(--lagon);
+  box-shadow: 0 0 20px 4px rgba(79, 214, 232, 0.85);
+}
+.app .hand.mine .card.battle-dim > img { filter: brightness(0.5) saturate(0.7); }
+/* Contre choisi (pas encore envoyé) : la carte ne bouge pas, une coche la signale. */
+.app .hand.mine .card.battle-picked::after {
+  content: '✓';
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  z-index: 3;
+  translate: -50% -50%;
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 50%;
+  background: var(--or);
+  color: #2a1500;
+  font-size: calc(var(--cw) * 0.22);
+  font-weight: 800;
+  line-height: 1.8em;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.app .lobby-lock {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: linear-gradient(#ffe3a1, #ef9f2c);
+  color: #2a1500;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 600;
+}
+
+@media (max-height: 700px) and (min-width: 1001px) {
+  .app .table {
+    --cw: clamp(40px, min(calc((100vh - 60px - var(--horizon)) / 9.2), calc((100vw - var(--side-left) - var(--side-right) - 170px) / 9.6)), 170px);
+  }
+  .app .logo { font-size: 1.2rem; }
+  .app .compass { width: min(100%, 150px); }
+  .app .compass .end-turn .key-space { display: none; }
+}
+
+@media (max-width: 1000px) {
+  .app .table {
+    --cw: clamp(28px, calc((100vw - 120px) / 9.6), 80px);
+  }
+}

@@ -1,0 +1,381 @@
+/*
+ * Éditeur de deck (maquette maquettes/editeur.html, proposition A « Épuré »). Les boutons des
+ * fenêtres et du menu clic droit ne sont pas concernés : tout est limité aux blocs .ed-block.
+ */
+
+.builder {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: clamp(220px, 18vw, 290px) minmax(0, 1fr) clamp(280px, 23vw, 380px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  overflow: clip;
+  font-size: 0.875rem;
+  background:
+    linear-gradient(180deg, rgba(9, 12, 38, 0.9), rgba(9, 12, 38, 0.96)),
+    var(--site-bg) center / cover;
+}
+
+.ed-block {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  clip-path: var(--cut);
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 227, 161, 0.45);
+}
+
+/* ---------- Commandes ---------- */
+
+.ed-block button,
+.ed-block select,
+.ed-block input:not([type='checkbox']) {
+  min-width: 0;
+  padding: 0.36rem 0.65rem;
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: rgba(120, 135, 220, 0.16);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.ed-block select,
+.ed-block input:not([type='checkbox']) { background: rgba(3, 5, 18, 0.65); font-weight: 500; }
+.ed-block select option { background: #141a44; }
+.ed-block button { cursor: pointer; }
+.ed-block button:hover:not(:disabled) { background: rgba(120, 135, 220, 0.32); }
+.ed-block button:disabled { cursor: default; opacity: 0.45; }
+/* La découpe en biseau masque le contour : le focus clavier s'affiche à l'intérieur. */
+.ed-block :is(button, select, input):focus-visible { outline: 2px solid var(--lagon); outline-offset: -2px; }
+.ed-block .ed-gold,
+.ed-block .ed-gold:hover:not(:disabled) {
+  background: var(--gold-fill);
+  color: #2a1500;
+  font-family: var(--display);
+  font-style: italic;
+  text-transform: uppercase;
+}
+.ed-block .ed-gold:hover:not(:disabled) { filter: brightness(1.1); }
+.ed-block .ed-ghost { background: none; color: var(--muted); }
+.ed-block button.on,
+.ed-block button.on:hover { background: var(--lagon); color: #04222a; }
+
+.ed-row { display: flex; align-items: center; gap: 6px; }
+.ed-even > * { flex: 1; min-width: 0; }
+.ed-grow { flex: 1; }
+.ed-muted { color: var(--muted); }
+
+/* Menu « Gérer » et volet « Filtres ». */
+.ed-pop {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  padding: 10px;
+  background: #141a48;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), inset 0 2px 0 var(--or);
+}
+.ed-manage { display: flex; }
+.ed-manage > button { flex: 1; }
+.ed-menu { left: 10px; right: 10px; bottom: 96px; gap: 2px; padding: 6px; }
+.ed-block .ed-menu button { text-align: left; background: none; }
+.ed-block .ed-menu button:hover:not(:disabled) { background: rgba(79, 214, 232, 0.22); }
+.ed-block .ed-menu .ed-danger { color: #ff9c7a; }
+.ed-menu hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid rgba(255, 227, 161, 0.2); }
+
+/* ---------- Gauche : aperçu et gestion ---------- */
+
+.ed-side > .preview {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.ed-side > .preview img { max-height: 52vh; object-fit: contain; }
+.ed-storage { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.ed-notice { margin: 0; padding: 0.35rem 0.6rem; clip-path: var(--cut); background: rgba(79, 214, 232, 0.18); }
+
+/* ---------- Centre : le deck ---------- */
+
+.ed-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.ed-deck { flex: 1; }
+.ed-deck.drop-over,
+.ed-search.drop-over { box-shadow: inset 0 0 0 2px var(--lagon); }
+.ed-deck-head { display: flex; align-items: center; gap: 0.7rem; }
+.ed-deck-head h2 { min-width: 0; margin: 0; overflow: hidden; font-size: 1.05rem; white-space: nowrap; text-overflow: ellipsis; }
+.ed-deck-head em { color: var(--braise); }
+.ed-tools { display: flex; gap: 6px; margin-left: auto; white-space: nowrap; }
+.ed-deck-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
+
+.ed-leader-col {
+  flex: none;
+  width: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden auto;
+  text-align: center;
+  scrollbar-width: thin;
+}
+.ed-leader-col p { align-self: stretch; margin: 0; font-size: 0.78rem; color: var(--muted); }
+/* « Changer » (DON!! et sleeves) : un vrai bouton sur toute la largeur de la colonne. */
+.ed-leader-col p button { display: block; width: 100%; margin-top: 4px; padding: 0.3rem 0.4rem; }
+.ed-leader-col strong {
+  display: block;
+  color: var(--or-clair);
+  font-family: var(--display);
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+/* Une carte : jamais découpée ni habillée comme un bouton. */
+.ed-block .ed-card,
+.ed-block .ed-card:hover:not(:disabled) {
+  position: relative;
+  flex: none;
+  display: block;
+  padding: 0;
+  clip-path: none;
+  border-radius: 4px;
+  background: rgba(3, 5, 18, 0.55);
+}
+.ed-card img { display: block; width: 100%; height: 100%; border-radius: 4px; object-fit: cover; }
+.ed-block button.ed-card:hover { outline: 2px solid var(--lagon); }
+.ed-block .ed-leader { width: 100%; aspect-ratio: 5 / 7; }
+.ed-leader.empty { display: grid !important; place-items: center; font-size: 1.8rem; color: var(--muted); }
+.ed-block .ed-small { width: 64px; aspect-ratio: 5 / 7; }
+.ed-block .ed-sleeve,
+.ed-block .ed-sleeve:hover:not(:disabled) { border: 2px solid var(--or); }
+.ed-egman { width: min(92px, 100%); flex: none; margin-top: auto; line-height: 0; }
+.ed-side .ed-row button { white-space: nowrap; }
+.ed-egman img { width: 100%; }
+.ed-egman:hover { filter: brightness(0.9); }
+
+/* Les 50 cases prennent la plus grande taille qui tient en largeur et en hauteur. */
+.ed-grid-box { flex: 1; min-width: 0; min-height: 0; container-type: size; }
+.ed-grid {
+  /* 5 rangées de cartes au format 5 × 7 : largeur = hauteur d'une rangée × 5 / 7. */
+  --slot: min(calc((100cqw - 36px) / 10), calc((100cqh - 16px) / 7));
+  display: grid;
+  grid-template-columns: repeat(10, var(--slot));
+  justify-content: center;
+  gap: 4px;
+}
+.ed-block .ed-slot { width: var(--slot); aspect-ratio: 5 / 7; }
+.ed-block .ed-slot.movable { cursor: grab; }
+/* Repère d'insertion pendant le tri du deck. */
+.ed-slot.reorder-before::before,
+.ed-slot.reorder-after::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 4px;
+  background: var(--or);
+  box-shadow: 0 0 8px var(--or);
+}
+.ed-slot.reorder-before::before { left: 0; }
+.ed-slot.reorder-after::before { right: 0; }
+
+/* ---------- Analyse : total, types, statistiques, courbe, vérifications ---------- */
+
+.ed-analysis { flex: none; flex-direction: row; align-items: stretch; gap: 14px; height: 116px; }
+.ed-total,
+.ed-types,
+.ed-stats { flex: none; }
+.ed-total { display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 62px; color: var(--or); }
+.ed-total.ok { color: #6fe39b; }
+.ed-total b { font: italic 800 2.4rem/1 var(--display); }
+.ed-total small { color: var(--muted); white-space: nowrap; }
+.ed-types { display: flex; flex-direction: column; justify-content: center; gap: 2px; white-space: nowrap; }
+.ed-types b { display: inline-block; width: 1.7rem; font-family: var(--display); font-style: italic; }
+.ed-types span::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px; transform: rotate(45deg); }
+.ed-types .type-character::after { background: #4fd6e8; }
+.ed-types .type-event::after { background: #ff6a2a; }
+.ed-types .type-stage::after { background: #b78cff; }
+.ed-stats {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  align-content: center;
+  gap: 4px 12px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(158, 166, 207, 0.2);
+}
+.ed-stats span { display: flex; flex-direction: column; line-height: 1.05; }
+.ed-stats b { font: italic 600 1.15rem var(--display); }
+.ed-stats small { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+.ed-stats .tone-counter b { color: #7fd0ff; }
+.ed-stats .tone-event b { color: #ffb36b; }
+.ed-stats .tone-trigger b { color: #ffe08a; }
+.ed-stats .tone-kw b { color: #a9e88f; }
+.ed-stats .tone-effect b { color: #d9a6ff; }
+.ed-curve {
+  flex: 1;
+  min-width: 150px;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(158, 166, 207, 0.2);
+}
+.ed-curve div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 0.7rem; color: var(--muted); }
+.ed-curve i { width: 100%; max-width: 22px; background: linear-gradient(var(--or-clair), #e6872b); }
+.ed-check { align-self: center; max-width: 190px; max-height: 100%; margin: 0; padding: 0 0 0 1rem; overflow-y: auto; font-size: 0.8rem; color: var(--or); }
+.ed-check.ok { max-width: 120px; padding: 0; font-weight: 700; color: #6fe39b; }
+
+/* ---------- Droite : recherche ---------- */
+
+.ed-filters { top: 52px; left: 10px; right: 10px; }
+.ed-filters > label { display: grid; grid-template-columns: 3.8rem minmax(0, 1fr); align-items: center; gap: 6px; color: var(--muted); }
+.ed-filters input[type='number'] { flex: 1; width: 100%; }
+.ed-toggles > button { flex: 1; padding-inline: 0.2rem; }
+.ed-colors { display: flex; gap: 6px; }
+.ed-block .ed-colors button { flex: 1; height: 24px; padding: 0; opacity: 0.65; }
+.ed-block .ed-colors button:hover { opacity: 1; }
+.ed-block .ed-colors button.on { opacity: 1; box-shadow: inset 0 0 0 3px #fff; }
+.ed-block .ed-colors .color-red { background: #d9353a; }
+.ed-block .ed-colors .color-green { background: #2f9e63; }
+.ed-block .ed-colors .color-blue { background: #2f78d6; }
+.ed-block .ed-colors .color-purple { background: #8b4fc4; }
+.ed-block .ed-colors .color-black { background: #43444d; }
+.ed-block .ed-colors .color-yellow { background: #e8c030; }
+.ed-checkbox { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.ed-pager { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-weight: 700; }
+.ed-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 5px;
+}
+.ed-block .ed-result { aspect-ratio: 5 / 7; overflow: hidden; }
+.ed-result img { position: relative; }
+/* Nom de la carte sous l'image, visible tant qu'elle se charge. */
+.ed-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.3rem;
+  font-size: 0.68rem;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--muted);
+}
+.ed-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 6px;
+  background: var(--or);
+  color: #2a1500;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+}
+.ed-help { margin: 0; font-size: 0.76rem; text-align: center; color: var(--muted); }
+
+/* ---------- Écrans plus étroits ---------- */
+
+@media (max-width: 1500px) {
+  .ed-analysis { gap: 9px; }
+  .ed-stats { gap: 4px 8px; padding-left: 9px; }
+  .ed-stats b { font-size: 1rem; }
+  .ed-curve { min-width: 150px; gap: 2px; padding-left: 9px; }
+  .ed-types { font-size: 0.8rem; }
+  .ed-total { min-width: 0; }
+  .ed-total b { font-size: 1.9rem; }
+  .ed-check { max-width: 140px; padding-left: 0.8rem; font-size: 0.74rem; }
+  .ed-leader-col { width: 92px; }
+  .ed-side .ed-row button { padding-inline: 0.25rem; font-size: 0.8rem; }
+}
+
+@media (max-width: 1250px) and (min-width: 1001px) {
+  .ed-analysis { flex-wrap: wrap; height: auto; }
+  .ed-curve { height: 70px; }
+}
+
+@media (max-width: 1000px) {
+  .builder { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: visible; }
+  .ed-side > .preview { display: none; }
+  .ed-deck { min-height: 70vw; }
+  .ed-analysis { flex-wrap: wrap; height: auto; }
+  .ed-curve { height: 80px; }
+  .ed-menu { top: 90px; bottom: auto; }
+}
+
+/* ---------- Deck ouvert par un lien partagé : l'éditeur sans la recherche ---------- */
+
+@media (min-width: 1001px) {
+  .builder.ed-shared { grid-template-columns: clamp(220px, 18vw, 290px) minmax(0, 1fr); }
+}
+.ed-block span.ed-card:not(.empty):not(.ed-sleeve):hover { outline: 2px solid var(--lagon); }
+
+/* ---------- Fenêtre « Main test » : mains de départ et probabilités ---------- */
+
+.import-dialog.decktest { width: min(1080px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px)); padding: 12px; font-size: 0.875rem; }
+.decktest[open] { display: flex; flex-direction: column; gap: 10px; }
+.decktest header { display: flex; align-items: center; gap: 14px; }
+.decktest header > button { margin-left: auto; }
+.decktest button { padding: 0.35rem 0.8rem; cursor: pointer; }
+.decktest button:disabled { cursor: default; opacity: 0.45; }
+.decktest-tabs { display: flex; gap: 4px; }
+.import-dialog.decktest .decktest-tabs button.on { background: var(--lagon); color: #04222a; }
+.decktest-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.decktest-body > .preview { flex: none; width: 240px; overflow-y: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.decktest-body > .preview img { max-height: 48vh; object-fit: contain; }
+.decktest-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: thin; }
+.decktest-main[hidden] { display: none; }
+.decktest-status { margin: 0; font-weight: 700; text-align: center; }
+.decktest-hand { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; padding: 3px; }
+.decktest-card { width: calc((100% - 32px) / 5); max-width: 130px; aspect-ratio: 5 / 7; border-radius: 6px; background: rgba(120, 135, 220, 0.16); }
+.decktest-card img { display: block; width: 100%; height: 100%; border-radius: 6px; object-fit: cover; }
+.decktest-card:hover,
+.decktest-card:focus-visible { outline: 2px solid var(--lagon); }
+.decktest-card.last { outline: 2px solid var(--or); }
+.decktest-actions { display: flex; justify-content: center; gap: 8px; }
+.decktest-options { display: flex; flex-wrap: wrap; gap: 18px; }
+.import-dialog.decktest .decktest-options label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+.decktest-options select { padding: 0.2rem 0.4rem; background: #141a44; color: var(--text); border: 0; font: inherit; }
+.decktest-hint { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.decktest-picks { flex: none; display: flex; gap: 5px; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+.import-dialog.decktest .decktest-picks button { position: relative; flex: none; width: 56px; aspect-ratio: 5 / 7; padding: 0; clip-path: none; border-radius: 4px; opacity: 0.6; }
+.import-dialog.decktest .decktest-picks button:hover { opacity: 1; }
+.import-dialog.decktest .decktest-picks button.picked { opacity: 1; outline: 3px solid var(--lagon); }
+.decktest-picks img { display: block; width: 100%; height: 100%; border-radius: 4px; object-fit: cover; }
+.decktest-picks small { position: absolute; right: 0; bottom: 0; padding: 0 3px; background: rgba(3, 5, 18, 0.85); font-weight: 700; }
+.decktest-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: center; }
+.decktest-table th,
+.decktest-table td { padding: 0.28rem 0.4rem; border-bottom: 1px solid rgba(255, 227, 161, 0.14); }
+.decktest-table thead th { color: var(--or-clair); font-weight: 700; }
+.decktest-table tbody th { text-align: left; font-weight: 600; }
+.decktest-table td { background: rgba(79, 214, 232, calc(var(--p, 0) * 0.35)); }
+.decktest-table td.copies { color: var(--muted); }
+.decktest-table tr.selection th { color: var(--lagon); }
+.decktest-table thead select { padding: 0.1rem 0.4rem; background: #141a44; color: var(--or-clair); border: 0; font: inherit; }
+.decktest-leader { display: flex; align-items: flex-start; gap: 10px; }
+.decktest-leader img { flex: none; width: 56px; border-radius: 4px; }
+.decktest-leader > div { display: flex; flex-direction: column; gap: 3px; }
+.import-dialog.decktest .decktest-leader label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+@media (max-width: 800px) {
+  .decktest-body > .preview { display: none; }
+}

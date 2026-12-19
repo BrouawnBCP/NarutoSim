@@ -1,0 +1,868 @@
+/* Téléphone (site installé ou navigateur). Rien ici ne change l'affichage sur PC. */
+
+/* Encoche et coins arrondis : le contenu reste dans la zone visible (valeurs nulles sur PC). */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+/* Éléments propres au téléphone, absents ailleurs. */
+.phone-tools,
+.phone-undo,
+.phone-room,
+.phone-backdrop { display: none; }
+/* Conteneurs de mise en page des écrans hors partie : transparents sur PC. */
+.ph-body,
+.ph-side,
+.ph-main { display: contents; }
+
+/* ---------- Écran tactile : appui long (ui/CardSheet.tsx) ---------- */
+
+@media (pointer: coarse) {
+  /* Pas de loupe ni de menu « Copier » d'iOS sous le doigt. */
+  .app:is(.game, .replay-viewer) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .app:is(.game, .replay-viewer) input,
+  .app:is(.game, .replay-viewer) textarea { -webkit-user-select: text; user-select: text; }
+  /* Sous 16 px, l'iPhone zoome sur le champ touché. */
+  input, select, textarea { font-size: max(16px, 1em) !important; }
+
+  /* Glisser au doigt (ui/Board.tsx) : le geste sur une carte déplaçable n'est pas un défilement. */
+  .app:is(.game, .replay-viewer) .card[data-touch-drag] { touch-action: none; }
+  /* La carte suit le doigt un peu au-dessus de lui, pour qu'il ne la cache pas. */
+  .drag-ghost { width: 64px; margin: -92px 0 0 -32px; }
+  /* DON!! glissée : le Leader ou le Personnage qui la recevrait. */
+  .app:is(.game, .replay-viewer) .card-slot[data-drag-over] > .card { outline: 3px solid #4fd1c5; outline-offset: 1px; }
+  /* iOS garde le « survol » sur la carte prise : elle reprend sa place pendant le glissement. */
+  .app:is(.game, .replay-viewer) .hand.mine .card-slot.drag-origin:is(:hover, :focus-within),
+  .app:is(.game, .replay-viewer) .hand.mine.sorting .card-slot:is(:hover, :focus-within) { transform: translateY(var(--lift)) rotate(var(--rot)); }
+
+  .card-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: rgba(4, 6, 20, 0.86);
+  }
+  .card-sheet-card { flex: 0 1 560px; min-width: 0; max-height: 100%; display: flex; }
+  :is(.app, .builder) .card-sheet .preview { display: block; width: 100%; max-height: calc(100dvh - 24px); overflow-y: auto; padding: 8px; background: #121a4a; }
+  :is(.app, .builder) .card-sheet .preview img { float: left; width: auto; height: min(calc(100dvh - 40px), 420px); max-width: 55%; object-fit: contain; object-position: top; margin: 0 10px 4px 0; }
+  .card-sheet-actions { flex: 0 0 170px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .card-sheet-actions button { flex: none; padding: 0.55rem 0.6rem; font-size: 0.85rem; }
+  .card-sheet-close { opacity: 0.8; }
+  /* Beaucoup d'actions : deux colonnes, toutes visibles sans défiler. */
+  .card-sheet-actions:has(button:nth-of-type(7)) { flex-basis: 260px; display: grid; grid-template-columns: 1fr 1fr; align-content: center; }
+  .card-sheet-actions:has(button:nth-of-type(7)) > .context-menu-title,
+  .card-sheet-actions:has(button:nth-of-type(7)) > .card-sheet-close { grid-column: 1 / -1; }
+}
+
+/* ---------- Écran de jeu sur téléphone en paysage ---------- */
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  /* Pas de survol au doigt : la carte se regarde à l'appui long. */
+  .zoom-preview { display: none !important; }
+
+  /* La table couvre tout l'écran, jusqu'aux bords : seules les marges utiles sont gardées. */
+  .app:is(.game, .replay-viewer) {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    overflow: clip;
+    gap: 0;
+    padding: 2px var(--pad-right) 0 var(--pad-left);
+  }
+
+  /* La hauteur commande la taille des cartes : quatre rangées et la moitié de ma main. */
+  /* Aussi lues par les fenêtres d'effet, qui se calent entre les deux colonnes. */
+  .app:is(.game, .replay-viewer) { --side-left: 100px; --side-right: 100px; }
+  .app:is(.game, .replay-viewer) .table {
+    --cw: clamp(
+      28px,
+      min(
+        calc((100dvh - 44px) / 7.4),
+        calc((100vw - 240px - var(--pad-left) - var(--pad-right)) / 10)
+      ),
+      70px
+    );
+    grid-template-columns: var(--side-left) minmax(0, 1fr) var(--side-right);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .app:is(.game, .replay-viewer) .playmat { align-self: center; width: min(100%, calc(var(--cw) * 11.5 + 60px)); padding: 0; gap: 3px; }
+  .app:is(.game, .replay-viewer) .mat { gap: 3px; }
+  .app:is(.game, .replay-viewer) .mat.theirs { padding-bottom: 4px; }
+  .app:is(.game, .replay-viewer) .mat.skinned { margin: 0; padding: 2px; }
+  .app:is(.game, .replay-viewer) .zone { min-height: calc(var(--ch) + 4px); padding: 2px; }
+  .app:is(.game, .replay-viewer) .card-slot { --don-reach: calc(var(--cw) * 0.22); }
+  .app:is(.game, .replay-viewer) .mat.mine { grid-template-columns: calc(var(--ch) + 6px) calc(var(--cw) + 6px) minmax(calc(var(--cw) * 3.6), 1fr) repeat(3, calc(var(--cw) + 6px)); }
+  .app:is(.game, .replay-viewer) .mat.theirs { grid-template-columns: repeat(3, calc(var(--cw) + 6px)) minmax(calc(var(--cw) * 3.6), 1fr) calc(var(--cw) + 6px) calc(var(--ch) + 6px); }
+  .app:is(.game, .replay-viewer) .mat.mine .zone-characters,
+  .app:is(.game, .replay-viewer) .mat.mine .zone-leader { padding-bottom: calc(var(--cw) * 0.22 + 2px); }
+  .app:is(.game, .replay-viewer) .mat.theirs .zone-characters,
+  .app:is(.game, .replay-viewer) .mat.theirs .zone-leader { padding-top: calc(var(--cw) * 0.22 + 2px); }
+
+  /* Ma main dépasse du bas de l'écran ; la carte touchée remonte. */
+  .app:is(.game, .replay-viewer) .board-col { justify-content: flex-start; }
+  .app:is(.game, .replay-viewer) .board-col > .playmat { align-self: center; }
+  .app:is(.game, .replay-viewer) .hand.mine { --cw: calc(var(--cw-root) * 1.4); flex: none; margin-top: calc(var(--ch) * -0.12); }
+  .app:is(.game, .replay-viewer) .hand.mine .card-slot:hover,
+  .app:is(.game, .replay-viewer) .hand.mine .card-slot:focus-within { transform: translateY(calc(var(--ch) * -0.5)) scale(1.15); }
+
+  /* Colonne de gauche : les deux joueurs, et les boutons des volets entre eux. */
+  .app:is(.game, .replay-viewer) .side-left { justify-content: space-between; gap: 4px; }
+  .app:is(.game, .replay-viewer) .side-left > .hand,
+  .app:is(.game, .replay-viewer) .side-left > .preview { display: none; }
+  .app:is(.game, .replay-viewer) .player-name { flex-direction: column; gap: 2px; font-size: 0.7rem; text-align: center; }
+  .app:is(.game, .replay-viewer) .medallion { width: 34px; padding: 2px; }
+  .app:is(.game, .replay-viewer) .plate-info { align-items: center; max-width: 100%; }
+  .app:is(.game, .replay-viewer) .plate-info > strong { font-size: 0.8rem; }
+  .app:is(.game, .replay-viewer) .life-pips { justify-content: center; gap: 3px; margin: 1px 0; }
+  .app:is(.game, .replay-viewer) .life-pips i { width: 9px; height: 6px; }
+  .app:is(.game, .replay-viewer) .plate-extra { justify-content: center; gap: 3px; font-size: 0.68rem; }
+  .app:is(.game, .replay-viewer) .phone-tools { display: flex; flex-direction: column; gap: 4px; }
+  .app:is(.game, .replay-viewer) .phone-tools button,
+  .app:is(.game, .replay-viewer) .phone-undo { padding: 0.35rem 0.2rem; font-size: 0.75rem; }
+  .app:is(.game, .replay-viewer) .phone-tools button.unread { box-shadow: inset 0 0 0 2px var(--or); }
+  .app:is(.game, .replay-viewer) .phone-tools button.unread::after { content: ' ●'; color: var(--braise); }
+
+  /* Colonne de droite : le tour, la fin de tour, annuler. */
+  .app:is(.game, .replay-viewer) .side-right { gap: 4px; overflow-y: auto; scrollbar-width: none; }
+  .app:is(.game, .replay-viewer) .side-right > * { flex-shrink: 0; }
+  .app:is(.game, .replay-viewer) .turn { align-items: center; padding: 2px; text-align: center; }
+  .app:is(.game, .replay-viewer) .turn-number { font-size: 0.8rem; }
+  .app:is(.game, .replay-viewer) .turn-player { font-size: 0.65rem; }
+  .app:is(.game, .replay-viewer) .compass { width: min(100%, 92px); }
+  .app:is(.game, .replay-viewer) .compass .end-turn { font-size: 0.72rem; }
+  .app:is(.game, .replay-viewer) .compass .end-turn small { font-size: 0.55rem; }
+  .app:is(.game, .replay-viewer) .compass .end-turn .key-space { display: none; }
+  .app:is(.game, .replay-viewer) .phone-undo { display: block; }
+  .app:is(.game, .replay-viewer) .manual-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .app:is(.game, .replay-viewer) .manual-actions h3 { display: none; }
+  .app:is(.game, .replay-viewer) .manual-actions button { padding: 0.15rem 0; font-size: 0.55rem; }
+  .app:is(.game, .replay-viewer) .manual-actions i { font-size: 0.75rem; }
+  .app:is(.game, .replay-viewer) .attack-hint { margin: 0; font-size: 0.7rem; }
+
+  /* Chargement du deck (solo) : au centre de l'écran. */
+  .app:is(.game, .replay-viewer) .side-right > .deck-panel {
+    position: fixed;
+    z-index: 940;
+    inset: 8px 18% calc(8px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    background: #0e1540;
+  }
+
+  /* Salle en attente, messages : au milieu de l'écran, sans déplacer la table. */
+  .app:is(.game, .replay-viewer) .phone-room {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    z-index: 930;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    padding: 14px 20px;
+    border: 1px solid var(--or);
+    border-radius: 10px;
+    background: rgba(10, 15, 42, 0.97);
+    text-align: center;
+  }
+  .app:is(.game, .replay-viewer) .phone-room strong { font-size: 1.5rem; letter-spacing: 0.15em; color: var(--or); -webkit-user-select: all; user-select: all; }
+  .app:is(.game, .replay-viewer) > .error,
+  .app:is(.game, .replay-viewer) > .status {
+    position: fixed;
+    z-index: 970;
+    top: 4px;
+    left: 50%;
+    translate: -50% 0;
+    max-width: 80vw;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(10, 15, 42, 0.95);
+    font-size: 0.8rem;
+  }
+
+  /* Effet à résoudre : toute la largeur du tapis, les étapes sous la carte. */
+  .app:is(.game, .replay-viewer) .opponent-effect.own-effect.effect-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    left: calc(var(--pad-left) + var(--side-left) + 6px);
+    right: calc(var(--pad-right) + var(--side-right) + 6px);
+    width: auto;
+    max-width: none;
+    max-height: 72dvh;
+    overflow-y: auto;
+  }
+  .app:is(.game, .replay-viewer) .effect-bar .effect-content { flex: 1 1 260px; }
+  .app:is(.game, .replay-viewer) .effect-bar .effect-steps li > span { max-width: none; }
+  .app:is(.game, .replay-viewer) .effect-bar .effect-side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; flex: 1 0 100%; }
+  .app:is(.game, .replay-viewer) .effect-bar .effect-side .modal-actions { flex-direction: row; }
+
+  /* Ciblage au tapis : une ligne tout en haut, hors des Personnages et de la main. Si une carte de
+     la rangée du haut adverse (Leader, Terrain, DON!!) est à viser, le bandeau passe en bas. */
+  .app:is(.game, .replay-viewer) .opponent-effect.own-effect:is(.effect-bar.targeting, .targeting-dock) {
+    top: 2px;
+    bottom: auto;
+    left: calc(var(--pad-left) + var(--side-left) + 6px);
+    right: calc(var(--pad-right) + var(--side-right) + 6px);
+    width: fit-content;
+    max-width: none;
+    margin-inline: auto;
+    translate: none;
+    animation: none;
+    padding: 2px 6px;
+  }
+  .app:is(.game, .replay-viewer):has(.mat.theirs :is(.zone-leader, .zone-stage, .zone-cost) [data-target]) .opponent-effect.own-effect:is(.effect-bar.targeting, .targeting-dock) {
+    top: auto;
+    bottom: 2px;
+  }
+  .app:is(.game, .replay-viewer) .opponent-effect.own-effect.effect-bar.targeting { flex-wrap: nowrap; gap: 6px; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .effect-source > div { display: none; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .effect-source .rules-thumb { width: 24px; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .effect-content { flex: 0 1 auto; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .effect-steps li { gap: 6px; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .effect-steps li > span,
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .step-controls p,
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .step-cond,
+  .app:is(.game, .replay-viewer) .targeting-dock .effect-text { font-size: 0.68rem; line-height: 1.15; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .step-controls > div > p { max-width: 7.5rem; }
+  .app:is(.game, .replay-viewer) .opponent-effect:is(.effect-bar.targeting, .targeting-dock) button:not(.rules-thumb):not(.link) { padding: 0.25rem 0.45rem; font-size: 0.72rem; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .effect-side { flex: none; flex-wrap: nowrap; gap: 6px; }
+  .app:is(.game, .replay-viewer) .effect-bar.targeting .effect-toggles { flex-direction: column; gap: 2px; }
+  .app:is(.game, .replay-viewer) .targeting-dock .own-effect-main { flex-wrap: nowrap; }
+  /* Les annonces de l'automatisme passent sous le bandeau. */
+  .app:is(.game, .replay-viewer):has(.effect-bar.targeting:not([hidden])) .auto-notices { top: 58px; }
+
+  /* Fenêtre réduite : la pastille tout en haut, hors des cartes à viser. */
+  .app:is(.game, .replay-viewer) .opponent-effect-mini.own-effect {
+    left: 50%;
+    right: auto;
+    top: 4px;
+    translate: -50% 0;
+    max-width: 60vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Recherche dans les cartes du dessus : ce sont elles qui rétrécissent, les boutons restent visibles. */
+  .app:is(.game, .replay-viewer) .effect-bar .search-drawer { gap: 5px; min-width: 0; }
+  .app:is(.game, .replay-viewer) .effect-bar .step-controls { min-width: 0; }
+  .app:is(.game, .replay-viewer) .effect-bar .search-drawer > .rules-thumbs { flex: 1 1 0; flex-wrap: nowrap; justify-content: safe center; min-width: 0; overflow-x: auto; }
+
+  /* Volets : barre du haut, journal et chat. */
+  .app:is(.game, .replay-viewer) .phone-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 950;
+    border: 0;
+    border-radius: 0;
+    background: rgba(2, 4, 16, 0.55);
+  }
+  .app:is(.game, .replay-viewer) .topbar,
+  .app:is(.game, .replay-viewer) .log-chat { display: none; }
+  .app:is(.game, .replay-viewer).show-menu .topbar {
+    display: flex;
+    position: fixed;
+    z-index: 960;
+    top: 6px;
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    justify-content: center;
+    padding: 8px;
+    border-radius: 10px;
+    background: #121a4a;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+  .app:is(.game, .replay-viewer) .topbar .logo,
+  .app:is(.game, .replay-viewer) .topbar .undo { display: none; }
+  .app:is(.game, .replay-viewer) .topbar .net { justify-content: center; font-size: 0.85rem; }
+  .app:is(.game, .replay-viewer).show-log .log-chat {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    z-index: 960;
+    top: 6px;
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    right: max(6px, env(safe-area-inset-right));
+    width: min(360px, 60vw);
+    height: auto;
+    min-height: 0;
+    background: #0e1540;
+  }
+}
+
+/* ---------- Accueil sur téléphone en paysage ---------- */
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .home { height: 100dvh; min-height: 0; }
+  .home-tagline { display: none; }
+  .home-extra { top: calc(var(--nav-h, 2.4rem) + 5px); right: max(12px, var(--pad-right)); gap: 5px; }
+  .home-signin { padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+  .home-account { gap: 0.4rem; font-size: 0.8rem; }
+  .home-dock { bottom: max(4px, env(safe-area-inset-bottom)); gap: 4px; padding: 0 var(--pad-right) 0 var(--pad-left); }
+  .home-messages { font-size: 0.8rem; }
+  .home-bar { flex-wrap: nowrap; gap: 5px; padding: 6px 8px; max-width: 100%; }
+  .home-bar input,
+  .home-bar button { height: 2.3rem; padding: 0 0.55rem; font-size: 0.75rem; line-height: 1.1; }
+  .home-pseudo { width: 7.5rem; min-width: 0; flex: 0 1 7.5rem; }
+  /* Le champ du code garde sa largeur (texte d'aide entier) : c'est le pseudo qui se resserre. */
+  .home-bar .home-join { flex: none; gap: 5px; padding: 0 5px; }
+  .home-bar .home-join input { width: 6rem; min-width: 0; padding-inline: 0.35rem; letter-spacing: 0.05em; }
+  .home-bar .home-join input::placeholder { font-size: 0.65rem; }
+  .home-legal { max-width: 640px; font-size: 0.58rem; line-height: 1.2; text-align: center; }
+}
+
+/* ---------- Pleine largeur et page immobile ---------- */
+
+:root {
+  --pad-left: max(4px, env(safe-area-inset-left));
+  --pad-right: max(4px, env(safe-area-inset-right));
+}
+/* Côté de l'encoche connu (ui/device.ts) : la marge se limite à sa profondeur, et l'autre côté
+   ne garde qu'un filet pour l'arrondi de l'écran. */
+:root[data-notch='left'] {
+  --pad-left: max(4px, calc(env(safe-area-inset-left) - 12px));
+  --pad-right: max(4px, min(env(safe-area-inset-right), 6px));
+}
+:root[data-notch='right'] {
+  --pad-left: max(4px, min(env(safe-area-inset-left), 6px));
+  --pad-right: max(4px, calc(env(safe-area-inset-right) - 12px));
+}
+
+@media (pointer: coarse) {
+  /* Fond jusqu'aux bords, aucun défilement de la page (liste : FIXED_SCREENS dans ui/device.ts). */
+  html:has(.app.game, .app.replays-page, .app.replay-viewer, .app.tutorial-menu, .home, .builder),
+  html:has(.app.game, .app.replays-page, .app.replay-viewer, .app.tutorial-menu, .home, .builder) body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body:has(.app.game, .app.replays-page, .app.replay-viewer, .app.tutorial-menu, .home, .builder) { padding: 0; }
+  :is(.app.game, .app.replays-page, .app.replay-viewer, .app.tutorial-menu, .home, .builder) * { overscroll-behavior: contain; }
+}
+
+/* ---------- Choix du deck, dés et fin de partie sur téléphone ---------- */
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .app:is(.game, .replay-viewer) .lobby-backdrop { padding: 4px var(--pad-right) max(4px, env(safe-area-inset-bottom)) var(--pad-left); }
+
+  /* Choix du deck : les cartes prennent la hauteur restante ; au-delà, on les fait glisser de côté. */
+  .app:is(.game, .replay-viewer) .lobby:not(.mulligan) { width: 100%; max-height: 100%; gap: 4px; padding: 0; }
+  .app:is(.game, .replay-viewer) .lobby:not(.mulligan) h2 { font-size: 1.2rem; }
+  .app:is(.game, .replay-viewer) .lobby-players { align-items: center; justify-content: center; }
+  .app:is(.game, .replay-viewer) .lobby-player { flex-direction: row; justify-content: center; align-items: center; gap: 6px; padding: 0; font-size: 0.75rem; }
+  .app:is(.game, .replay-viewer) .lobby-player .leader-icon { width: 30px !important; height: 30px !important; }
+  .app:is(.game, .replay-viewer) .lobby:not(.mulligan) ul.lobby-decks {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    flex-shrink: 0;
+    gap: 8px;
+    padding: 4px;
+    overflow-x: auto;
+  }
+  .app:is(.game, .replay-viewer) .lobby-decks li { flex: none; }
+  .app:is(.game, .replay-viewer) .lobby-decks li button,
+  .app:is(.game, .replay-viewer) .lobby-decks li.more button { width: auto; gap: 2px; padding: 5px; }
+  .app:is(.game, .replay-viewer) .lobby-decks .deck-art { width: auto; height: max(90px, calc(100dvh - 215px)); }
+  .app:is(.game, .replay-viewer) .lobby-decks .lobby-deck-name { width: 0; min-width: 100%; font-size: 0.7rem; line-height: 1.15; }
+  .app:is(.game, .replay-viewer) .lobby-decks .lobby-deck-name strong { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .app:is(.game, .replay-viewer) .lobby-more { align-self: center; padding: 0.1rem 0.6rem; font-size: 0.72rem; }
+  .app:is(.game, .replay-viewer) .lobby-actions { flex-direction: row; justify-content: center; gap: 12px; }
+  .app:is(.game, .replay-viewer) .lobby-actions .lobby-lock { padding: 0.35rem 1rem; font-size: 0.85rem; }
+  /* Liste collée : elle remplace les decks, sinon elle sort de l'écran. */
+  .app:is(.game, .replay-viewer) .lobby:has(.lobby-paste) :is(.lobby-players, .lobby-decks, .lobby-more, .lobby-wait) { display: none; }
+  .app:is(.game, .replay-viewer) .lobby-paste { min-height: 0; overflow-y: auto; }
+
+  /* Dés et fin de partie : l'horizon remonte pour laisser la place au résultat et aux boutons. */
+  .duel-player { top: 2dvh; gap: 0; }
+  .duel-art { height: min(40dvh, 30vw); }
+  .duel:has(.elo) .duel-art { height: 34dvh; }
+  .duel-name { margin-top: 3px; font-size: 1.1rem; }
+  .duel-leader { font-size: 0.72rem; }
+  .duel .elo::after { display: none; }
+  .duel-center { top: 10dvh; }
+  .duel-vs { font-size: 3rem; }
+  .duel-horizon { top: 61dvh; }
+  .duel .pirate-ship { display: none; }
+  .duel-footer { top: 63dvh; gap: 3px; max-height: 37dvh; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .duel-outcome { font-size: 2rem; }
+  .duel-footer .vs-status { font-size: 0.82rem; }
+  .duel-footer .vs-status.result { font-size: 0.95rem; }
+  .duel-footer .vs-choice { margin: 0; gap: 10px; }
+  .duel-footer button { padding: 0.35rem 1rem; font-size: 0.85rem; }
+
+  /* Recherche dans le deck, défausse : plein écran, les actions toujours visibles. */
+  .app:is(.game, .replay-viewer) .opponent-effect.own-effect.dock-wide {
+    left: var(--pad-left);
+    right: var(--pad-right);
+    top: 4px;
+    bottom: max(4px, env(safe-area-inset-bottom));
+    translate: none;
+    width: auto;
+    max-height: none;
+  }
+  .app:is(.game, .replay-viewer) .pile-dock .opponent-effect:not([hidden]) { display: flex; flex-direction: column; }
+  .app:is(.game, .replay-viewer) .pile-dock .own-effect-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+  .app:is(.game, .replay-viewer) .pile-dock .own-effect-main > * { flex: none; margin: 0; }
+  .app:is(.game, .replay-viewer) .pile-dock .pile-cards { flex: 1 1 0; min-height: 0; max-height: none; align-content: flex-start; justify-content: center; overflow-y: auto; padding: 4px; }
+  .app:is(.game, .replay-viewer) .pile-dock .rules-thumb { width: 64px; }
+  .app:is(.game, .replay-viewer) .pile-dock .pile-actions { justify-content: center; gap: 4px; }
+  .app:is(.game, .replay-viewer) .pile-dock .modal-actions { flex-direction: row; justify-content: center; gap: 10px; }
+  .app:is(.game, .replay-viewer) .pile-dock .modal-actions button { padding: 0.3rem 0.9rem; font-size: 0.8rem; }
+}
+
+/* ---------- Éditeur de deck sur téléphone : barre en haut, deck à gauche, recherche à droite ---------- */
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .builder.builder {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    height: auto;
+    /* Le deck prend les deux tiers de la largeur, la recherche le reste. */
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'side side' 'center search';
+    gap: 2px;
+    /* Les blocs vont jusqu'aux bords et jusqu'en bas ; seul leur contenu évite l'encoche. */
+    padding: 0;
+    overflow: clip;
+    font-size: 0.75rem;
+  }
+  .builder.builder .ed-block { gap: 3px; padding: 3px; clip-path: none; }
+  .builder.builder .ed-block :is(button, select, input:not([type='checkbox'])) { padding-block: 0.15rem; }
+
+  /* Deck partagé : la même chose sans la recherche, avec « Copier la liste » dans la barre. */
+  .builder.builder.ed-shared { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'side' 'center'; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .builder.builder.ed-shared .ed-side > .ed-row.ed-even > button { display: block; }
+  .builder.builder.ed-shared .ed-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .builder.builder.ed-shared .ed-storage { display: none; }
+  .builder.builder.ed-shared .ed-deck { padding-right: var(--pad-right); }
+  .builder.builder.ed-shared .ed-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); align-content: start; }
+
+  /* Barre du haut : deck choisi, total, main test, enregistrer, gérer, quitter. */
+  .builder.builder .ed-side { grid-area: side; flex-direction: row; align-items: center; gap: 5px; padding: 3px 16px; z-index: 5; }
+  .builder.builder .ed-side > .ed-test { flex: none; }
+  .builder.builder .ed-side > .preview,
+  .builder.builder .ed-foot { display: none; }
+  .builder.builder .ed-side > select { flex: 1; min-width: 0; }
+  .builder.builder .ed-side .ed-row { flex: none; }
+  .builder.builder .ed-side .ed-row > * { flex: none; }
+  .builder.builder .ed-side .ed-gold { padding-inline: 0.8rem; }
+  /* « Importer » et « Copier » sont déjà dans le menu « Gérer ». */
+  .builder.builder .ed-side > .ed-row > button:not(.ed-gold, .ed-ghost) { display: none; }
+  .builder.builder .ed-count { white-space: nowrap; color: var(--or); }
+  .builder.builder .ed-notice { position: fixed; z-index: 40; left: 50%; bottom: 8px; translate: -50% 0; background: #1b6475; }
+  .builder.builder .ed-menu {
+    position: fixed;
+    top: 44px;
+    bottom: auto;
+    left: auto;
+    right: var(--pad-right);
+    width: 380px;
+    max-height: calc(100dvh - 52px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .builder.builder .ed-menu hr { grid-column: 1 / -1; }
+
+  /* Deck : le Leader à gauche, une vignette par carte avec son nombre d'exemplaires. */
+  .builder.builder .ed-center { grid-area: center; gap: 2px; }
+  .builder.builder .ed-deck { min-height: 0; padding: 2px 3px 0 var(--pad-left); }
+  .builder.builder .ed-deck-head { display: none; }
+  .builder.builder .ed-deck-body { gap: 5px; }
+  .builder.builder .ed-leader-col { width: 66px; min-height: 0; gap: 4px; padding-bottom: 16px; scrollbar-width: none; }
+  .builder.builder .ed-leader-col > * { flex-shrink: 0; }
+  .builder.builder .ed-leader-col p { font-size: 0.62rem; line-height: 1.15; overflow-wrap: anywhere; }
+  /* DON!! et sleeves : presque aussi grandes que le Leader, toutes trois visibles sans défiler. */
+  .builder.builder .ed-block .ed-small { width: 56px; }
+  .builder.builder .ed-egman { display: none; }
+  /* La dernière rangée peut remonter au-dessus de la barre du bas de l'iPhone. */
+  .builder.builder .ed-grid-box { container-type: normal; overflow-y: auto; padding: 2px 2px 16px; }
+  .builder.builder .ed-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; }
+  .builder.builder .ed-block .ed-slot { width: 100%; }
+  .builder.builder .ed-badge { padding: 0 4px; font-size: 0.75rem; }
+
+  /* Analyse réduite à une ligne au-dessus du deck : types et vérifications. */
+  .builder.builder .ed-analysis { order: -1; flex-wrap: nowrap; align-items: center; gap: 10px; height: auto; padding: 2px 6px 2px var(--pad-left); }
+  .builder.builder :is(.ed-total, .ed-stats, .ed-curve) { display: none; }
+  .builder.builder .ed-types { flex-direction: row; gap: 10px; font-size: 0.65rem; line-height: 1.2; }
+  .builder.builder .ed-types b { width: auto; margin-right: 3px; }
+  .builder.builder .ed-check { flex: 1; min-width: 0; max-width: none; max-height: 2.4em; overflow-y: auto; font-size: 0.65rem; line-height: 1.2; }
+
+  /* Recherche, resserrée. */
+  .builder.builder .ed-search { grid-area: search; padding: 2px var(--pad-right) 0 3px; }
+  .builder.builder .ed-search .ed-row { gap: 3px; }
+  .builder.builder .ed-search .ed-row > button { padding-inline: 0.4rem; }
+  .builder.builder .ed-search .ed-colors { gap: 3px; }
+  .builder.builder .ed-block .ed-colors button { height: 16px; }
+  .builder.builder .ed-pager { gap: 3px; font-size: 0.65rem; text-align: center; }
+  .builder.builder .ed-pager button { padding-inline: 0.6rem; }
+  /* Rangées à la hauteur des cartes : sinon elles se tassent les unes sur les autres. */
+  .builder.builder .ed-results { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); grid-auto-rows: max-content; gap: 3px; padding-bottom: 16px; }
+  .builder.builder .ed-help { display: none; }
+/* Volet des filtres : par-dessus tout l'éditeur, en deux colonnes. */
+  .builder.builder .ed-search:has(.ed-filters) { clip-path: none; z-index: 10; }
+  .builder.builder .ed-filters {
+    position: fixed;
+    top: 4px;
+    bottom: max(4px, env(safe-area-inset-bottom));
+    left: var(--pad-left);
+    right: var(--pad-right);
+    max-height: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 6px 14px;
+  }
+  .builder.builder .ed-filters > :is(.ed-categories, .ed-gold) { grid-column: 1 / -1; }
+
+  /* Fenêtres : import, sleeves, illustration DON!!, main test. */
+  .builder .import-dialog { box-sizing: border-box; max-height: calc(100dvh - 12px); overflow-y: auto; }
+  .builder .import-help { display: none; }
+  .builder .import-dialog textarea { height: 90px; min-height: 90px; }
+  .builder .import-dialog.decktest { width: calc(100vw - var(--pad-left) - var(--pad-right)); height: calc(100dvh - 12px); padding: 8px; }
+  .builder .decktest-body > .preview { display: none; }
+  .builder .decktest-card { width: calc((100% - 32px) / 5); max-width: 90px; }
+}
+
+/* « Tourne ton téléphone » (ui/RotatePrompt.tsx). */
+.rotate-prompt { display: none; }
+
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  .rotate-prompt {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 2rem;
+    background: #0b1030;
+    color: #f3efe6;
+    text-align: center;
+  }
+  .rotate-prompt h2 { margin: 0; font: italic 800 1.5rem 'Kanit', sans-serif; text-transform: uppercase; color: #f2b84b; }
+  .rotate-prompt p { margin: 0; max-width: 22rem; color: #b3bada; }
+  .rotate-prompt button {
+    padding: 0.6rem 1.2rem;
+    border: 1px solid rgba(255, 227, 161, 0.4);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    font: inherit;
+  }
+  .rotate-phone {
+    width: 56px;
+    height: 100px;
+    border: 4px solid #f2b84b;
+    border-radius: 12px;
+    animation: rotate-phone 2.2s ease-in-out infinite;
+  }
+}
+
+@keyframes rotate-phone {
+  0%, 20% { rotate: 0deg; }
+  60%, 100% { rotate: -90deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rotate-phone { animation: none; }
+}
+
+/* ---------- Pages hors partie sur téléphone : barre en haut, deux colonnes, seules les listes défilent ---------- */
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .app.replays-page {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    overflow: clip;
+    gap: 4px;
+    padding: 0 var(--pad-right) 0 var(--pad-left);
+    font-size: 0.8rem;
+  }
+  .app.replays-page > * { flex-shrink: 0; }
+
+  /* Barre de navigation sur une ligne, jusqu'aux bords ; le titre de la page y est déjà surligné. */
+  .site-nav {
+    display: flex;
+    gap: 6px;
+    padding: 3px max(10px, var(--pad-right)) 3px max(10px, var(--pad-left));
+  }
+  .app > .site-nav:not(.fixed) { margin: 0 calc(var(--pad-right) * -1) 0 calc(var(--pad-left) * -1); }
+  .site-nav .logo { flex: none; font-size: 0; }
+  .site-nav .logo svg { width: 24px; height: 24px; }
+  .site-nav .logo span { display: none; }
+  .site-nav nav { flex: 1; flex-wrap: nowrap; justify-content: center; gap: 2px; min-width: 0; }
+  .site-nav nav button { padding: 0.4rem 0.3rem; font-size: 0.68rem; white-space: nowrap; }
+  .site-user > span:not(.lang-switch),
+  .site-nav .site-signin { display: none; }
+  /* Éditeur : toute la hauteur lui reste, « Quitter » ramène à l'accueil. */
+  .builder > .site-nav,
+  #root:has(> .builder) > .site-nav.fixed { display: none; }
+  /* Accueil : pas de place pour « Se connecter » dans la barre. */
+  .home-extra .home-signin { display: inline-block; }
+  .app.replays-page > .page-title { display: none; }
+  .app.replays-page > .topbar h1 { font-size: 1rem; }
+  .app.replays-page :is(.status, .error) { margin: 0; text-align: center; }
+  .app.replays-page :is(button, select, input) { padding-block: 0.25rem; }
+
+  .app.replays-page > .ph-body {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+  }
+  .ph-body > .ph-side,
+  .ph-body > .ph-main { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden auto; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .ph-body :is(.ph-side, .ph-main) > * { flex-shrink: 0; width: 100%; box-sizing: border-box; margin: 0; }
+
+  /* Tableaux : en-têtes fixes, lignes resserrées. */
+  .replays-page .ph-main .ladder-table { clip-path: none; }
+  .replays-page .ladder-table th,
+  .replays-page .ladder-table td { padding: 0.25rem 0.4rem; }
+  .replays-page .ph-main > .ladder-table th { position: sticky; top: 0; background: #121a4a; }
+
+  /* Classement : ma place et le podium à gauche. */
+  .ladder-body .ladder-me { gap: 0.2rem 0.7rem; padding: 0.4rem 0.6rem; }
+  .ladder-body .ladder-podium { gap: 4px; margin-block: auto 0; }
+  .ladder-body .ladder-podium li { flex: 1; width: auto; min-width: 0; height: 5rem; padding: 0 3px; text-align: center; }
+  .ladder-body .ladder-podium li.rank-1 { height: 6.5rem; }
+  .ladder-body .ladder-podium li.rank-3 { height: 4.2rem; }
+  .ladder-body .ladder-podium span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 0.7rem; }
+  .ladder-body .ladder-podium b { font-size: 0.9rem; }
+
+  /* Statistiques : filtres et totaux à gauche, détail par deck et dernières parties à droite. */
+  .stats-body .stats-filters { flex-direction: column; gap: 4px; }
+  .stats-body .stats-filters label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .stats-body .stats-filters label { min-width: 0; }
+  .stats-body .stats-filters select { flex: 1; width: 0; min-width: 0; }
+  .stats-body .stats-tiles { grid-template-columns: 1fr; gap: 4px; }
+  .stats-body .stats-tile { flex-direction: row; justify-content: space-between; gap: 6px; padding: 0.3rem 0.7rem; }
+  .stats-body .stats-tile .stats-rate { margin-left: auto; font-size: 1.2rem; }
+  .stats-body .stats-deck { padding: 0.35rem 0.5rem; }
+  .stats-body .stats-deck-head { gap: 0.5rem; margin-bottom: 0.2rem; }
+  .stats-body .stats-deck-head .leader-icon { width: 34px !important; height: 34px !important; }
+  .stats-body .stats-deck-rate { font-size: 0.9rem; }
+  .stats-body .stats-opp .leader-icon { width: 24px !important; height: 24px !important; }
+  .stats-body .stats-history li { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 0.35rem; padding: 0.25rem 0.5rem; font-size: 0.7rem; }
+  .stats-body .stats-history li > span:nth-child(5) { display: none; }
+
+  /* Tournois : inscription ou mon match à gauche, liste ou rondes à droite. */
+  .app.replays-page > .ph-body:has(> .ph-side:empty) { grid-template-columns: minmax(0, 1fr); }
+  .ph-body > .ph-side:empty { display: none; }
+  .tournaments-page button:not(.link) { padding: 0.25rem 0.7rem; }
+  .tournaments-page .tour-head { flex-wrap: nowrap; gap: 8px; width: 100%; white-space: nowrap; }
+  .tournaments-page .tour-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1rem; }
+  .tour-body .tour-panel { gap: 5px; padding: 0.45rem 0.6rem; }
+  .tour-body .tour-form { gap: 4px; width: 100%; }
+  .tour-body .tour-form h3 { font-size: 0.72rem; }
+  .tour-body .tour-form input { flex: 1 1 100%; box-sizing: border-box; min-width: 0; }
+  .tour-body .tour-form:nth-of-type(1) input { flex: 1; width: 0; }
+  .tour-body .tour-form select { flex: 1 1 40%; width: 0; min-width: 0; }
+  .tour-body .tour-form:nth-of-type(2) button { flex: 1 1 40%; }
+  .tour-body .tour-deck select { flex: 1; width: 0; min-width: 0; }
+  .tournaments-page .tour-body .tour-champion { font-size: 1rem; }
+  .tour-body .tour-list li { gap: 0.5rem; padding: 0.3rem 0.6rem; }
+  .tour-body .tour-rounds { flex-shrink: 0; gap: 0.4rem; }
+  .tour-body .tour-rounds.bracket section { flex-basis: 11rem; }
+  .tour-body .tour-rounds li { gap: 0.3rem; padding: 0.25rem 0.5rem; }
+  .tournaments-page .tour-body .leader-icon { width: 22px; height: 22px; }
+
+  /* Replays : filtres sur une ligne, une partie par ligne, la liste seule défile. */
+  .app.replays-page > .replay-filters { flex-wrap: nowrap; gap: 5px; width: 100%; }
+  .replay-filters input { flex: 1.4; width: 0; min-width: 0; }
+  .replay-filters select { flex: 1; width: 0; min-width: 0; }
+  .replay-filters button { flex: none; }
+  .app.replays-page > .replay-list { flex: 1; min-height: 0; width: 100%; gap: 4px; overflow-y: auto; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .replay-list > li { flex-shrink: 0; }
+  .replays-page .replay-row { grid-template-columns: 3.9rem minmax(0, 1fr) auto minmax(0, 1fr) 4.4rem auto auto auto; gap: 0.35rem; padding: 0.25rem 0.5rem; }
+  .replay-row .replay-date { font-size: 0.65rem; }
+  .replay-row .replay-side { gap: 0.3rem; }
+  .replay-row .replay-side .leader-icon { width: 30px !important; height: 30px !important; }
+  .replay-row .replay-side strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .replay-row .replay-side small,
+  .replay-row .replay-result small { font-size: 0.62rem; }
+  .replay-row .replay-watch { padding: 0.45rem 0.55rem; font-size: 0.7rem; }
+  .replay-row .replay-share > button:not(.link) { padding: 0.25rem 0.45rem; font-size: 0.65rem; }
+  .replay-row .replay-share .link { font-size: 0.6rem; }
+}
+
+/* ---------- Petites fenêtres (compte, amis, confidentialité, confirmation) sur téléphone ---------- */
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  /* En haut de l'écran : le clavier de l'iPhone couvre le bas. */
+  .account-dialog.account-dialog:not(.ranked-queue, .bug-dialog) {
+    box-sizing: border-box;
+    inset: 4px 0 auto 0;
+    width: min(520px, calc(100vw - var(--pad-left) - var(--pad-right) - 16px));
+    max-height: calc(100dvh - 8px);
+    margin: 0 auto;
+    padding: 8px 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: 0.8rem;
+  }
+  .account-dialog form { gap: 0.35rem; }
+  .account-dialog h2 { font-size: 0.95rem; }
+  .account-dialog label { gap: 0.15rem; font-size: 0.75rem; }
+  .account-dialog input { padding: 0.3rem 0.6rem; }
+  .account-dialog .account-submit { padding: 0.4rem; font-size: 0.85rem; }
+  /* Connexion et inscription : les champs côte à côte, pour tout voir sans défiler. */
+  .account-dialog form:has(input) { display: grid; grid-template-columns: 1fr 1fr; align-items: end; }
+  .account-dialog form:has(input) > :not(label) { grid-column: 1 / -1; }
+  .account-dialog form:has(input) > label:nth-of-type(1):nth-last-of-type(1) { grid-column: 1 / -1; }
+  .account-dialog footer button:not(.link) { padding: 0.25rem 0.8rem; font-size: 0.7rem; }
+
+  .account-dialog.account-dialog.privacy-dialog { width: calc(100vw - var(--pad-left) - var(--pad-right) - 16px); }
+  .privacy-dialog p { font-size: 0.75rem; line-height: 1.3; }
+
+  /* Amis : code et ajout à gauche, listes à droite. */
+  .account-dialog.account-dialog.friends-dialog { width: min(640px, calc(100vw - var(--pad-left) - var(--pad-right) - 16px)); }
+  .friends-dialog.friends-dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100dvh - 8px);
+    gap: 6px 14px;
+    overflow: hidden;
+  }
+  .friends-dialog > header,
+  .friends-dialog > p { grid-column: 1 / -1; }
+  .friends-dialog .ph-side,
+  .friends-dialog .ph-main { display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; overflow-y: auto; }
+  .friends-dialog :is(.ph-side, .ph-main) > * { flex-shrink: 0; }
+  .friends-code { flex-wrap: wrap; }
+
+  .invite-card { top: 6px; flex-wrap: nowrap; font-size: 0.85rem; }
+}
+
+/* ---------- Lecteur de replay et leçons du tutoriel : l'écran de jeu, avec leurs propres commandes ---------- */
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .app.replay-viewer:not(.tutorial) { --side-right: 116px; }
+  .app.replay-viewer.show-menu .topbar { flex-wrap: wrap; gap: 6px; max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .app.replay-viewer .topbar h1 { font-size: 1rem; }
+  .app.replay-viewer .topbar .net { flex-wrap: wrap; }
+
+  .app.replay-viewer .replay-controls { gap: 3px; padding: 3px; }
+  .app.replay-viewer .replay-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  .app.replay-viewer .replay-buttons button { padding: 0.35rem 0; }
+  .app.replay-viewer .replay-buttons .replay-play { order: -1; grid-column: 1 / -1; font-size: 1rem; }
+  .app.replay-viewer .replay-pos { font-size: 0.65rem; }
+  .app.replay-viewer .replay-options { flex-direction: column; align-items: stretch; gap: 3px; font-size: 0.62rem; }
+  .app.replay-viewer .replay-options button { font-size: 0.62rem; line-height: 1.15; white-space: normal; }
+
+  /* Leçons : journal et chat dans leur volet, comme en partie. */
+  .app.replay-viewer.tutorial .side-right .log-chat.log-chat { display: none; }
+  .app.replay-viewer.tutorial.show-log .side-right .log-chat.log-chat { display: flex; height: auto; max-height: none; }
+  .app.replay-viewer.tutorial .tuto-lessons button { padding: 0.25rem 0.6rem; font-size: 0.75rem; }
+
+  /* Sommaire : les chapitres à gauche, la mascotte à droite. */
+  .app.tutorial-menu {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    height: auto;
+    overflow: clip;
+    gap: 4px;
+    padding: 0 var(--pad-right) 0 var(--pad-left);
+  }
+  .app.tutorial-menu > .page-title { display: none; }
+  .app.tutorial-menu ol {
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 5px;
+    width: calc(100% - 215px);
+    min-height: 0;
+    margin: 0;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  .app.tutorial-menu li button { gap: 0.1rem; padding: 0.4rem 0.6rem; }
+  .app.tutorial-menu strong { font-size: 0.8rem; }
+  .app.tutorial-menu span { font-size: 0.65rem; line-height: 1.2; }
+
+  /* Mascotte et sa bulle réduites, dans les marges sûres de l'écran. */
+  #root .tuto-guide { inset: 4px var(--pad-right) max(4px, env(safe-area-inset-bottom)) var(--pad-left); }
+  #root .tuto-guide .guide-sprite { height: 108px; }
+  /* Image réduite : lissée, sinon les pixels se déforment. */
+  #root .tuto-guide .guide-frame { image-rendering: auto; }
+  #root .tuto-guide .manga-bubble {
+    width: 220px;
+    padding: 0.35rem 0.6rem;
+    border-width: 2px;
+    border-radius: 14px;
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
+  #root .tuto-guide .manga-bubble.low[data-pos='above'] { translate: 0 32px; }
+  #root .tuto-guide .manga-bubble.shout { width: max-content; padding: 0.35rem 0.9rem; font-size: 1.1rem; }
+  #root .tuto-guide .manga-bubble::before,
+  #root .tuto-guide .manga-bubble::after { display: none; }
+  #root .tuto-guide .bubble-next { margin-top: 0.25rem; padding: 0.25rem 0.8rem; font-size: 0.75rem; }
+  #root .app.tutorial-menu .tuto-guide .guide-sprite { height: 150px; }
+  #root .app.tutorial-menu .tuto-guide .manga-bubble:not(.shout) { width: 195px; }
+
+  /* « Quitter la visite » au pied de la bulle, sur la même ligne que « Suite ». */
+  #root .tuto-guide .bubble-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 0.25rem; }
+  #root .tuto-guide .bubble-actions .bubble-next { margin: 0 0 0 auto; }
+  #root .tuto-guide .tour-exit {
+    position: static;
+    translate: none;
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    clip-path: none;
+    box-shadow: none;
+    color: #4a3550;
+    font: inherit;
+    font-size: 0.68rem;
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+  .tutorial-tour .import-dialog.decktest { inset: 6px var(--pad-right) auto var(--pad-left); margin: 0; }
+}
+
+/* Page « Méta » : lignes empilées sur téléphone */
+@media (pointer: coarse) {
+  .meta-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .meta-tier { min-height: 0; }
+  .meta-tier > b { width: 30px; font-size: 1.3rem; }
+  .meta-tier button, .meta-tier img { width: 44px; }
+  .meta-tier img { height: 61px; }
+  .meta-usage { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .meta-peek { width: 170px; left: var(--pad-left, 16px); bottom: 8px; }
+  .meta-bars { --row: 38px; }
+  .meta-podium { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .meta-others { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .meta-podium .meta-winner { height: 110px; }
+  .meta-track { height: 18px; }
+  .meta-deck { flex-wrap: wrap; }
+  .meta-actions { width: 100%; justify-content: flex-start; }
+}
+
+@media (pointer: coarse) {
+  .meta-donut-body { flex-wrap: wrap; justify-content: center; }
+}
+@media (pointer: coarse) {
+  .meta-modal-big { display: none; }
+  .meta-modal-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+}

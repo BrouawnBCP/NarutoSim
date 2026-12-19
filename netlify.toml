@@ -1,0 +1,10 @@
+# Déploiement Netlify : le site est reconstruit à chaque push sur GitHub.
+# Les variables Supabase (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) se règlent dans
+# Netlify → Site configuration → Environment variables (jamais dans ce fichier).
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"

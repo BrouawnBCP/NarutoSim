@@ -1,0 +1,4210 @@
+﻿:root {
+  --bg: #f4f1ea;
+  --surface: #ffffff;
+  --border: #d6d0c4;
+  --text: #1f1d1a;
+  --muted: #6b665d;
+  --accent: #c0392b;
+  --card: #fffdf7;
+  --card-back: #2c3e70;
+  --don: #e8c547;
+
+  /* Tapis de jeu : objet « physique », mêmes couleurs en thème clair et sombre. */
+  --mat: #1b2a63;
+  --mat-deep: #142050;
+  --gold: rgba(214, 178, 94, 0.55);
+  --gold-text: rgba(236, 210, 140, 0.85);
+
+  /* Largeur des colonnes latérales (mains + aperçu à gauche, tour + actions à droite). */
+  --side-left: clamp(180px, 14vw, 420px);
+  --side-right: clamp(180px, 13vw, 340px);
+
+  /*
+   * Taille des cartes, calculée pour que toute la table tienne dans l'écran sans défiler.
+   * Chaque tapis fait 2 rangées (format paysage, comme un vrai tapis) :
+   * - en hauteur, les deux tapis font 4 hauteurs de carte + la place des DON!! attachées,
+   *   soit environ 7,2 largeurs de carte + 150 px de marges ;
+   * - en largeur, un tapis fait environ 9,6 largeurs de carte, entre les deux colonnes latérales.
+   */
+  /* + environ 0,8 largeur de carte en hauteur pour la moitié de ma main sous le tapis
+     (hauteur : 8,2 largeurs + 80 px, mesuré pour laisser ~50 px libres sous la main). */
+  --cw: clamp(
+    40px,
+    min(calc((100vh - 80px) / 8.2), calc((100vw - var(--side-left) - var(--side-right) - 170px) / 9.6)),
+    170px
+  );
+  --cw-root: var(--cw);
+  --ch: calc(var(--cw) * 1.4);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171c;
+    --surface: #1e2129;
+    --border: #343845;
+    --text: #ecebe8;
+    --muted: #9a9890;
+    --accent: #e0574a;
+    --card: #2a2e38;
+    --card-back: #3b4f8f;
+    --don: #b8952a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/*
+ * Changements d'écran : le fondu enchaîné du navigateur (View Transitions), sans aucun mouvement.
+ * Le menu du site a son propre calque (horizon-site.css) : seul son bouton allumé change.
+ */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Navigateurs sans View Transitions : simple fondu d'entrée du nouvel écran. */
+@supports not (view-transition-name: none) {
+  .home,
+  .builder,
+  .app {
+    animation: screen-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  .home,
+  .builder,
+  .app {
+    animation: none !important;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/*
+ * L'application occupe exactement l'écran sur PC : la table se dimensionne sur la hauteur.
+ * Hauteur fixe (et non minimale) : sinon un long texte dans l'aperçu agrandit la page
+ * et fait apparaître une barre de défilement au survol d'une carte.
+ */
+.app {
+  height: 100vh;
+  /* « clip » et non « hidden » : sinon le navigateur peut encore décaler l'écran (focus, sélection). */
+  overflow: clip;
+  padding: 0.5rem 0.75rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Sur PC, la page elle-même ne défile jamais : seules les zones prévues pour (journal, listes…). */
+@media (min-width: 1001px) {
+  html:has(.app, .builder),
+  html:has(.app, .builder) body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
+/* Arrivé au bout d'une de ces zones, la molette ne fait pas défiler ce qui l'entoure. */
+.log,
+.chat-messages,
+.preview,
+.side-right {
+  overscroll-behavior: contain;
+}
+
+/* Colonne de droite trop haute (chargement du deck) : le panneau défile au lieu de déborder. */
+.side-right > .deck-panel {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  color: var(--accent);
+}
+
+.net {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.error {
+  color: var(--accent);
+  margin: 0;
+}
+
+.status {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---------- Table : 3 colonnes ---------- */
+
+.table {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  /* Les colonnes latérales et le tapis se partagent toute la largeur de l'écran. */
+  grid-template-columns: var(--side-left) minmax(0, 1fr) var(--side-right);
+  /* Rangée limitée à la place disponible : l'aperçu défile en interne au lieu d'étirer la page. */
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(0.75rem, 1.5vw, 1.5rem);
+}
+
+.side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Gauche : main adverse en haut, aperçu au milieu, ma main en bas (en face de mon tapis). */
+.side-left > .preview {
+  flex: 1;
+  min-height: 0;
+}
+
+.player-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Nombre de cartes en main, en pastille à côté du nom. */
+.hand-count {
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text, inherit);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Droite : tour en cours, deck, actions, journal, et le bouton de fin de tour en bas. */
+.turn {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.turn-number {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.turn-player {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Actions manuelles (mode non assisté) : une seule ligne de petits boutons. */
+.manual-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.manual-actions h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.manual-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0.4rem 0;
+  font-size: 0.68rem;
+}
+
+.manual-actions i {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+/* Menu « Réglages » de la barre du haut (GameSettings.tsx). */
+.game-settings {
+  position: relative;
+}
+
+.game-settings > button.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.settings-menu {
+  position: absolute;
+  z-index: 900;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 290px;
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+  font-size: 0.88rem;
+}
+
+.settings-menu[hidden] {
+  display: none;
+}
+
+.settings-menu > * {
+  flex-shrink: 0;
+}
+
+.settings-menu h4 {
+  margin: 0.35rem 0 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-menu h4:first-child {
+  margin-top: 0;
+}
+
+.settings-menu .music-label {
+  width: 4.2rem;
+}
+
+.settings-menu .music-volume {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-menu .concede {
+  margin-top: 0.4rem;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Journal et chat : la place restante de la colonne, partagée en deux quand le chat est là. */
+.log-chat {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.log-chat.with-chat {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.side-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.side-panel h3 {
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.side-empty {
+  margin: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.3rem;
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Une ligne : icône colorée + texte ; un filet de couleur à gauche selon le type. */
+.log-line {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr);
+  gap: 0.3rem;
+  align-items: start;
+  padding: 0.2rem 0.35rem;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.log-icon {
+  text-align: center;
+  font-weight: 700;
+}
+
+.log-player {
+  font-weight: 700;
+}
+
+.log-player.me {
+  color: var(--accent);
+}
+
+.log-player.them {
+  color: #4c7ee8;
+}
+
+/* Début de tour : bandeau qui sépare visuellement les tours. */
+.log-turn {
+  margin-top: 0.35rem;
+  border-left-color: var(--gold);
+  background: rgba(214, 178, 94, 0.16);
+  font-weight: 600;
+}
+.log-turn .log-icon { color: #b7791f; }
+
+.log-end { color: var(--muted); }
+
+.log-attack { border-left-color: var(--accent); background: rgba(192, 57, 43, 0.1); }
+.log-attack .log-icon { color: var(--accent); }
+
+.log-hit { border-left-color: #dd6b20; background: rgba(221, 107, 32, 0.12); font-weight: 600; }
+.log-hit .log-icon { color: #dd6b20; }
+
+.log-defense { border-left-color: #38a169; background: rgba(56, 161, 105, 0.1); }
+.log-defense .log-icon { color: #38a169; }
+
+.log-life { border-left-color: #d53f8c; }
+.log-life .log-icon { color: #d53f8c; }
+
+.log-play .log-icon { color: #4c7ee8; }
+
+.log-effect { border-left-color: #805ad5; }
+.log-effect .log-icon { color: #805ad5; }
+
+.log-don .log-icon { color: #b7791f; }
+
+.log-draw,
+.log-setup,
+.log-other {
+  color: var(--muted);
+}
+
+.log-warn {
+  border-left-color: #d69e2e;
+  background: rgba(214, 158, 46, 0.15);
+}
+.log-warn .log-icon { color: #d69e2e; }
+
+.log-win {
+  border-left-color: #f6e05e;
+  background: rgba(246, 224, 94, 0.2);
+  font-weight: 800;
+}
+
+.log-undo {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Chat */
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.chat-message {
+  max-width: 88%;
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem 0.5rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.chat-message.mine {
+  align-self: flex-end;
+  background: rgba(192, 57, 43, 0.14);
+  border-bottom-right-radius: 3px;
+}
+
+.chat-message.theirs {
+  align-self: flex-start;
+  background: rgba(76, 126, 232, 0.14);
+  border-bottom-left-radius: 3px;
+}
+
+.chat-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.chat-text {
+  overflow-wrap: anywhere;
+}
+
+.chat-form {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.chat-form button {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.end-turn {
+  padding: 0.8rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.end-turn:hover {
+  filter: brightness(1.08);
+}
+
+/* ---------- Tapis ---------- */
+
+.playmat {
+  align-self: start;
+  justify-self: center;
+  width: min(100%, calc(var(--cw) * 11.5 + 140px));
+  background: radial-gradient(ellipse at 50% 50%, var(--mat) 0%, var(--mat-deep) 100%);
+  border-radius: 14px;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  box-shadow:
+    inset 0 0 40px rgba(0, 0, 0, 0.45),
+    0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+/*
+ * Un tapis = 6 colonnes × 2 rangées (format paysage) :
+ *   Vie | Personnages (sur 4 colonnes)                    | Deck
+ *   Vie | DON!! | Zone de coût | Leader | Terrain          | Défausse
+ * Le tapis adverse est le miroir à 180° du mien. La zone de coût prend la largeur restante.
+ */
+.mat {
+  display: grid;
+  gap: 6px;
+}
+
+/* Tapis personnalisé : le fond couvre la moitié de table du joueur, avec un léger cadre. */
+.mat.skinned {
+  margin: -4px;
+  padding: 4px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.45);
+}
+.mat.theirs.skinned {
+  padding-bottom: 10px;
+}
+.mat.skinned .zone {
+  background: rgba(8, 14, 34, 0.18);
+}
+
+.mat.mine {
+  grid-template-columns:
+    calc(var(--ch) + 12px) calc(var(--cw) + 12px) minmax(calc(var(--cw) * 4.2), 1fr)
+    calc(var(--cw) + 12px) calc(var(--cw) + 12px) calc(var(--cw) + 12px);
+  grid-template-areas:
+    'life chars chars chars  chars deck'
+    'life don   cost  leader stage trash';
+}
+
+.mat.theirs {
+  grid-template-columns:
+    calc(var(--cw) + 12px) calc(var(--cw) + 12px) calc(var(--cw) + 12px)
+    minmax(calc(var(--cw) * 4.2), 1fr) calc(var(--cw) + 12px) calc(var(--ch) + 12px);
+  grid-template-areas:
+    'trash stage leader cost  don   life'
+    'deck  chars chars  chars chars life';
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--gold);
+}
+
+.zone-life {
+  grid-area: life;
+}
+.zone-characters {
+  grid-area: chars;
+}
+.zone-deck {
+  grid-area: deck;
+}
+.zone-leader {
+  grid-area: leader;
+}
+.zone-stage {
+  grid-area: stage;
+}
+.zone-trash {
+  grid-area: trash;
+}
+.zone-donDeck {
+  grid-area: don;
+}
+.zone-cost {
+  grid-area: cost;
+}
+
+.zone {
+  position: relative;
+  min-width: 0;
+  min-height: calc(var(--ch) + 12px);
+  padding: 6px;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Nom de zone « imprimé » sur le tapis, derrière les cartes (retourné sur le tapis adverse). */
+.zone-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  font-size: clamp(0.55rem, calc(var(--cw) * 0.14), 0.95rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--gold-text);
+  opacity: 0.55;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mat.theirs .zone-label,
+.mat.theirs .mat-logo {
+  transform: rotate(180deg);
+}
+
+/* Logo : plus de case dédiée dans la disposition en 2 rangées (masqué pour ne pas créer de case en trop). */
+.mat-logo {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(0.8rem, calc(var(--cw) * 0.24), 1.6rem);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--gold-text);
+  opacity: 0.8;
+  user-select: none;
+}
+
+.cards {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.5vw, 8px);
+  max-width: 100%;
+}
+
+/* Personnages adverses : ordre inversé (miroir). */
+.mat.theirs .cards {
+  flex-direction: row-reverse;
+}
+
+/* Vie : cartes couchées qui se chevauchent, en colonne. */
+.zone-life .cards {
+  flex-direction: column;
+  gap: 0;
+}
+.mat.theirs .zone-life .cards {
+  flex-direction: column-reverse;
+}
+.zone-life .card-slot {
+  width: var(--ch);
+  height: var(--cw);
+}
+.mat.mine .zone-life .card-slot + .card-slot {
+  margin-top: calc(var(--cw) * -0.55);
+}
+.mat.theirs .zone-life .card-slot + .card-slot {
+  margin-bottom: calc(var(--cw) * -0.55);
+}
+
+/*
+ * Zone de coût et mains : les cartes se chevauchent juste assez pour tenir dans la place.
+ * Chaque emplacement rétrécit, la carte garde sa taille et déborde sur la suivante ;
+ * la dernière carte reste entière.
+ */
+.zone-cost .cards,
+.hand {
+  gap: 0;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+.zone-cost .card-slot,
+.hand .card-slot {
+  flex: 0 1 var(--cw);
+  min-width: 6px;
+}
+.zone-cost .card-slot:last-child,
+.hand .card-slot.last {
+  flex-shrink: 0;
+}
+.zone-cost .card-slot > .card,
+.hand .card-slot > .card {
+  width: var(--cw);
+}
+.mat.theirs .zone-cost .card-slot,
+.hand.theirs .card-slot {
+  display: flex;
+  justify-content: flex-end;
+}
+.mat.theirs .zone-cost .card-slot > .card,
+.hand.theirs .card-slot > .card {
+  flex-shrink: 0;
+}
+
+/* Piles : deck, deck DON!!, défausse. */
+.pile {
+  flex-direction: column;
+}
+.pile > .card-slot {
+  z-index: 1;
+}
+.pile-count {
+  position: absolute;
+  z-index: 2;
+  bottom: 3px;
+  right: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* ---------- Cartes ---------- */
+
+.card-slot {
+  position: relative;
+  width: var(--cw);
+  height: var(--ch);
+  flex: 0 0 auto;
+}
+
+.card-slot.empty {
+  opacity: 0;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  border-radius: 5px;
+  font-size: 0.6rem;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Personnage joué ce tour sans [Rush] : grisé tant qu'il ne peut pas attaquer. */
+.card.just-played img {
+  filter: grayscale(0.85) brightness(0.85);
+  transition: filter 0.3s;
+}
+
+/* Carte couchée (Vie) : l'image (face ou dos) reste au format portrait, tournée d'un quart de tour. */
+.card.landscape img,
+.card.landscape .back-face {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--cw);
+  height: var(--ch);
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.card.back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.18) 0 18%, transparent 19%),
+    linear-gradient(135deg, #8e2a22, #c0392b);
+}
+
+.card.don {
+  background: linear-gradient(135deg, #e8c547, #b8952a);
+  color: #1f1d1a;
+  font-weight: 700;
+}
+
+.card.selected {
+  outline: 3px solid #4fd1c5;
+  outline-offset: 1px;
+}
+
+.mat.mine .card.rested {
+  transform: rotate(90deg);
+}
+
+/* Cartes adverses à l'envers, comme vues depuis l'autre côté de la table. */
+.mat.theirs .card,
+.hand.theirs .card {
+  transform: rotate(180deg);
+}
+.mat.theirs .card.rested {
+  transform: rotate(270deg);
+}
+
+/*
+ * Carte en jeu épuisée : couchée, elle est aussi large qu'une carte est haute. Son emplacement
+ * s'élargit d'autant (la carte et ses DON!! restent centrées) : elle ne recouvre plus ses voisines.
+ */
+.card-slot.is-rested {
+  width: var(--ch);
+  transition: width 0.15s;
+}
+.card-slot.is-rested > .card,
+.card-slot.is-rested > .attached-don {
+  width: var(--cw);
+  left: calc((var(--ch) - var(--cw)) / 2);
+}
+.card-slot.is-rested > .card {
+  position: relative;
+}
+
+.power {
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  right: 2px;
+  pointer-events: none;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: clamp(0.6rem, calc(var(--cw) * 0.13), 0.85rem);
+  font-weight: 600;
+}
+
+/* Puissance modifiée par un jeton : mise en évidence. */
+.power.modified {
+  background: #f6e05e;
+  color: #1f1d1a;
+}
+
+/* Jeton de puissance (+1000 / −1000) posé en travers de la carte, sous la puissance. */
+.power-token {
+  position: absolute;
+  z-index: 3;
+  top: 30%;
+  right: -12%;
+  pointer-events: none;
+  padding: 0.15em 0.6em;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e53e3e, #9b2c2c);
+  color: #fff;
+  font-size: clamp(0.55rem, calc(var(--cw) * 0.15), 0.9rem);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transform: rotate(-24deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.power-token.minus {
+  background: linear-gradient(180deg, #4a5568, #1a202c);
+}
+
+/* Coût actuel d'un Personnage, posé sur le coût imprimé : rouge s'il monte, vert s'il baisse. */
+.cost-live {
+  position: absolute;
+  z-index: 4;
+  top: 1%;
+  left: 1%;
+  display: grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.2em;
+  pointer-events: none;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  color: #fff;
+  font-size: clamp(0.6rem, calc(var(--cw) * 0.15), 0.95rem);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.cost-live.up {
+  background: #c53030;
+}
+
+.cost-live.down {
+  background: #2f855a;
+}
+
+/* La colonne de badges passe sous la pastille de coût. */
+.cost-live ~ .card-badges {
+  top: 24%;
+}
+
+/* Badges de mots-clés et d'effets : colonne sur le bord gauche de la carte en jeu. */
+.card-badges {
+  position: absolute;
+  z-index: 3;
+  top: 4%;
+  left: -9%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.card-badge {
+  display: grid;
+  place-items: center;
+  width: clamp(14px, calc(var(--cw) * 0.24), 26px);
+  aspect-ratio: 1;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: #2d3748;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  /* Survolable : son infobulle explique le mot-clé ou l'effet. */
+  pointer-events: auto;
+  cursor: help;
+}
+
+.card-badge svg {
+  width: 72%;
+  height: 72%;
+}
+
+.card-badge.kw-double-attack { background: linear-gradient(180deg, #e53e3e, #9b2c2c); }
+.card-badge.kw-blocker { background: linear-gradient(180deg, #3182ce, #2a4365); }
+.card-badge.kw-rush,
+.card-badge.kw-rush-character { background: linear-gradient(180deg, #ecc94b, #b7791f); color: #1a202c; }
+.card-badge.kw-banish { background: linear-gradient(180deg, #4a5568, #171923); }
+.card-badge.kw-unblockable { background: linear-gradient(180deg, #38b2ac, #1d4044); }
+
+/* Statuts posés à la main : fond sombre, icône barrée de rouge. */
+.card-badge.status {
+  background: #1a202c;
+  border-color: #ff4d4d;
+}
+
+/* Attribut gagné par un effet : fond violet, épée pour Slash, sinon son initiale. */
+.card-badge.attribute {
+  background: linear-gradient(180deg, #805ad5, #44337a);
+  color: #fff;
+  font-size: clamp(9px, calc(var(--cw) * 0.13), 14px);
+  line-height: 1;
+}
+
+/* Types d'effets : plus discrets que les mots-clés. */
+.card-badge.effect {
+  width: clamp(12px, calc(var(--cw) * 0.2), 22px);
+  background: rgba(26, 32, 44, 0.85);
+  border-color: rgba(214, 178, 94, 0.9);
+  color: #f6e05e;
+}
+
+/* Bonus d'un effet passif rempli (calculé automatiquement) : pastille violette, sous le jeton manuel. */
+.passive-token {
+  position: absolute;
+  z-index: 3;
+  bottom: 18%;
+  left: -10%;
+  pointer-events: none;
+  padding: 0.1em 0.5em;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #805ad5, #44337a);
+  color: #fff;
+  font-size: clamp(0.5rem, calc(var(--cw) * 0.13), 0.8rem);
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+/* DON!! attachées : elles dépassent sous la carte. */
+/*
+ * Chaque DON!! dépasse d'une bande sous la précédente. Le pas se resserre quand il y en a
+ * beaucoup, pour ne jamais dépasser --don-reach (la place réservée sous la carte).
+ */
+.card-slot {
+  isolation: isolate;
+  --don-reach: calc(var(--cw) * 0.4);
+  --don-step: min(calc(var(--cw) * 0.16), calc(var(--don-reach) / var(--n, 1)));
+}
+.attached-don {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 5px;
+  /* Liseré clair : chaque bande reste distincte, même avec une illustration sombre. */
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: linear-gradient(135deg, #e8c547, #b8952a);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.attached-don img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mat.mine .attached-don {
+  top: calc(var(--i) * var(--don-step));
+}
+/* Côté adversaire, la carte est retournée : les DON!! dépassent vers le haut, image à l'envers. */
+.mat.theirs .attached-don {
+  top: calc(var(--i) * var(--don-step) * -1);
+  transform: rotate(180deg);
+}
+.mat.mine .zone-characters,
+.mat.mine .zone-leader {
+  padding-bottom: calc(var(--cw) * 0.4 + 6px);
+}
+.mat.theirs .zone-characters,
+.mat.theirs .zone-leader {
+  padding-top: calc(var(--cw) * 0.4 + 6px);
+}
+
+/* Nombre de DON!! attachées, lisible d'un coup d'œil. */
+.don-count {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #1a202c;
+  border: 1px solid #e8c547;
+  color: #f6e05e;
+  font-size: clamp(0.55rem, calc(var(--cw) * 0.13), 0.8rem);
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* Tour adverse : les DON!! attachées ne comptent pas, la pastille est grisée. */
+.don-count.inactive {
+  border-color: #718096;
+  color: #a0aec0;
+  opacity: 0.8;
+}
+.mat.mine .don-count {
+  top: calc(100% + var(--n) * var(--don-step) - 0.6em);
+}
+.mat.theirs .don-count {
+  bottom: calc(100% + var(--n) * var(--don-step) - 0.6em);
+}
+
+/* ---------- Mains (colonne de gauche) ---------- */
+
+.hand {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 6px 4px 2px;
+}
+
+/* Colonne centrale : le tapis, puis ma main qui en chevauche le bas de moitié. */
+.board-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.board-col > .playmat {
+  align-self: center;
+}
+
+.hand.mine {
+  --cw: calc(var(--cw-root) * 1.1);
+  --ch: calc(var(--cw) * 1.4);
+  position: relative;
+  z-index: 20;
+  width: min(100%, calc(var(--cw) * 10));
+  min-height: var(--ch);
+  margin-top: calc(var(--ch) * -0.5);
+  padding: 0;
+  /* Le tapis reste cliquable entre les cartes. */
+  pointer-events: none;
+}
+.hand.mine .card-slot,
+.hand.mine .hand-empty {
+  pointer-events: auto;
+}
+.hand.mine .card {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+.hand .card-slot {
+  transform: translateY(var(--lift)) rotate(var(--rot));
+  transition: transform 0.15s;
+}
+
+.hand.mine .card-slot:hover,
+.hand.mine .card-slot:focus-within {
+  transform: translateY(-12px) scale(1.12);
+  z-index: 5;
+}
+
+.hand.theirs {
+  --cw: clamp(28px, calc(var(--side-left) / 7.5), 54px);
+  --ch: calc(var(--cw) * 1.4);
+  min-height: calc(var(--ch) + 8px);
+  align-items: flex-start;
+}
+
+.hand-empty {
+  align-self: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ---------- Aperçu et deck ---------- */
+
+.preview {
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.preview.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* L'image prend la place laissée par le texte : tout reste lisible sans défiler. */
+.preview:not(.empty) {
+  display: flex;
+  flex-direction: column;
+}
+
+.preview:not(.empty) > * {
+  flex-shrink: 0;
+}
+
+.preview img {
+  display: block;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 90px;
+  max-height: 46vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.preview h3 {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.95rem;
+}
+
+.preview .meta {
+  margin: 0.1rem 0;
+  color: var(--muted);
+}
+
+.preview .text {
+  margin: 0.4rem 0 0;
+}
+.preview .text .ability {
+  margin: 0 0 0.35rem;
+}
+.preview .text .kw {
+  font-weight: 700;
+  color: var(--gold-text);
+  white-space: nowrap;
+}
+
+.deck-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.deck-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.deck-import {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.deck-import label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.deck-import textarea {
+  font: 0.8rem/1.4 ui-monospace, Consolas, monospace;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+}
+
+.deck-report {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+}
+
+.deck-report .error {
+  color: var(--accent);
+}
+
+.deck-report .warning {
+  color: #b7791f;
+}
+
+.deck-report .ok {
+  color: #2f855a;
+}
+
+.deck-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ---------- Glisser-déposer ---------- */
+
+.card[draggable='true'] {
+  cursor: grab;
+}
+
+/* Pendant un glissement : les zones où la carte peut aller sont signalées… */
+.zone.drop-ok {
+  border-color: rgba(79, 209, 197, 0.75);
+  border-style: dashed;
+}
+/* …et celle sous la souris s'allume. La main, elle, n'a pas de cadre. */
+.zone.drop-over {
+  border-style: solid;
+  border-color: #4fd1c5;
+  background: rgba(79, 209, 197, 0.16);
+  box-shadow: inset 0 0 18px rgba(79, 209, 197, 0.35);
+}
+
+/* ---------- Menu du clic droit ---------- */
+
+.context-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 190px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  font-size: 0.85rem;
+}
+
+.context-menu-title {
+  padding: 4px 8px 6px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.context-menu button {
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  padding: 5px 8px;
+}
+
+.context-menu button:hover,
+.context-menu button:focus-visible {
+  background: var(--accent);
+  color: #fff;
+  outline: none;
+}
+
+.context-menu button.separator {
+  margin-top: 5px;
+  position: relative;
+}
+
+.context-menu button.separator::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 4px;
+  right: 4px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- Animations de pose des cartes ---------- */
+/*
+ * Une carte qui arrive dans une zone joue une courte animation (React crée un nouvel élément
+ * quand la carte change de zone). Les animations utilisent translate / scale / rotate, qui se
+ * combinent avec le transform existant (carte épuisée, carte adverse retournée) sans le casser.
+ */
+
+/* DON!! posées dans la zone de coût : elles se retournent face visible, l'une après l'autre. */
+.zone-cost .card-slot {
+  perspective: 600px;
+}
+
+.zone-cost .card {
+  animation: don-flip 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+
+.zone-cost .card-slot:nth-last-child(1) .card {
+  animation-delay: 0.14s;
+}
+
+@keyframes don-flip {
+  0% {
+    opacity: 0;
+    translate: 0 -16px;
+    scale: 1.1;
+    rotate: y 90deg;
+  }
+  55% {
+    opacity: 1;
+    rotate: y -14deg;
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+    rotate: y 0deg;
+  }
+}
+
+/* Carte posée sur le tapis (Leader, Personnage, Terrain) : elle descend et se cale. */
+.zone-characters .card,
+.zone-stage .card,
+.zone-leader .card {
+  animation: card-place 0.38s cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards;
+}
+
+@keyframes card-place {
+  0% {
+    opacity: 0;
+    translate: 0 -26px;
+    scale: 1.14;
+  }
+  70% {
+    opacity: 1;
+    scale: 0.98;
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* Carte piochée : elle glisse dans la main. */
+.hand .card {
+  animation: card-draw 0.32s ease-out backwards;
+}
+
+@keyframes card-draw {
+  from {
+    opacity: 0;
+    translate: 0 36px;
+  }
+}
+
+.hand.theirs .card {
+  animation-name: card-draw-theirs;
+}
+
+@keyframes card-draw-theirs {
+  from {
+    opacity: 0;
+    translate: 0 -24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-cost .card,
+  .zone-characters .card,
+  .zone-stage .card,
+  .zone-leader .card,
+  .hand .card {
+    animation: none;
+  }
+}
+
+/* ---------- Mode assisté : tour, combat, effets ---------- */
+
+.turn.my-turn {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.turn-phase {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.turn-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.turn-timer.low {
+  color: #b7791f;
+}
+
+.turn-timer.over {
+  color: var(--accent);
+}
+
+.attack-hint {
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+  background: rgba(192, 57, 43, 0.15);
+  border: 1px solid var(--accent);
+  font-size: 0.82rem;
+}
+
+/* Cartes mises en évidence sur le plateau. */
+.card.attack-source {
+  outline: 3px solid #f6e05e;
+  outline-offset: 2px;
+}
+
+.card.attack-target {
+  outline: 3px dashed var(--accent);
+  outline-offset: 2px;
+  /* Sabre de pirate, clic à la pointe (2, 2). */
+  cursor: url('./assets/curseur-sabre.svg') 2 2, crosshair;
+}
+/* Pulsation sur une couche à part : l'animation de pose de la carte n'est pas touchée (pas de saut). */
+.card.attack-target::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: target-pulse 1s ease-in-out infinite;
+}
+
+@keyframes target-pulse {
+  50% { box-shadow: inset 0 0 14px 3px rgba(246, 224, 94, 0.8); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.attack-target::after { animation: none; }
+}
+
+.card.battle-attacker {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card.battle-target {
+  outline: 3px solid #4fd1c5;
+  outline-offset: 2px;
+}
+
+/* Panneau de combat partagé, en haut au centre, sans bloquer la table. */
+/* Bandeau de combat : voir horizon.css. */
+
+/* Texte d'explication des fenêtres d'effets et de piles. */
+.battle-info {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--gold-text);
+}
+
+.battle-resolve {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.rules-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rules-thumb {
+  position: relative;
+  width: 64px;
+  aspect-ratio: 600 / 838;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.rules-thumbs.small .rules-thumb {
+  width: 54px;
+}
+
+.rules-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rules-thumb:not(:disabled):hover {
+  border-color: #f6e05e;
+}
+
+/* Miniature non sélectionnable (classe, pas `disabled` : le survol et l'aperçu restent possibles). */
+.rules-thumb.inactive {
+  opacity: 1;
+  cursor: default;
+}
+
+.rules-thumbs .rules-thumb.inactive {
+  opacity: 0.35;
+}
+
+.rules-thumbs .rules-thumb.inactive:hover {
+  opacity: 0.75;
+}
+
+.rules-thumb.selected {
+  border-color: #4fd1c5;
+  box-shadow: 0 0 0 2px #4fd1c5;
+}
+
+.rules-thumb-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1px 0;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Choix en attente : fenêtre centrale (Trigger, limite, assistant d'effets). */
+.rules-backdrop {
+  z-index: 85;
+}
+
+.rules-modal {
+  position: relative;
+  width: min(640px, 100%);
+}
+
+/* Effet non automatisable : panneau « en résolution » qui ne bloque pas la table. */
+.resolving-dock {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  bottom: 1rem;
+  translate: -50% 0;
+  width: min(720px, calc(100vw - 2rem));
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.8rem 1rem;
+  border: 2px solid #ecc94b;
+  border-radius: 14px;
+  background: rgba(22, 30, 58, 0.97);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.resolving-card {
+  position: relative;
+  flex: none;
+}
+
+.resolving-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -0.4rem;
+  translate: -50% 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #ecc94b;
+  color: #1a202c;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  animation: resolving-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes resolving-pulse {
+  50% { opacity: 0.55; }
+}
+
+.resolving-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.resolving-body .modal-actions {
+  justify-content: flex-start;
+}
+
+/* Chez l'adversaire : effet en cours de résolution (ne bloque pas la table). */
+.opponent-effect {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  bottom: 1rem;
+  translate: -50% 0;
+  width: min(620px, calc(100vw - 2rem));
+  padding: 0.7rem 0.9rem;
+  border: 2px solid #4c7ee8;
+  border-radius: 14px;
+  background: rgba(22, 30, 58, 0.97);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  animation: opponent-effect-in 0.25s ease-out;
+}
+
+.opponent-effect header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  color: #a3bffa;
+}
+
+.opponent-effect-body {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+
+.opponent-effect-body .rules-thumb {
+  flex: none;
+  width: 110px;
+}
+
+/* Chez le joueur qui résout : même fenêtre, avec les étapes ; défile si elle est trop haute. */
+.own-effect {
+  border-color: #ecc94b;
+}
+
+.opponent-effect.own-effect {
+  width: min(720px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.opponent-effect.own-effect header {
+  color: #fbd38d;
+}
+
+.own-effect-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Compteur de Contre de la main, à côté du nombre de cartes. */
+.counter-count small {
+  color: var(--muted);
+}
+
+.opponent-effect-mini {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  bottom: 1rem;
+  translate: -50% 0;
+  padding: 0.45rem 0.9rem;
+  border: 2px solid #4c7ee8;
+  border-radius: 999px;
+  background: rgba(22, 30, 58, 0.95);
+  color: #fff;
+}
+
+.opponent-effect-mini.own-effect {
+  border-color: #ecc94b;
+}
+
+@keyframes opponent-effect-in {
+  from { opacity: 0; translate: -50% 12px; }
+}
+
+@keyframes auto-notice-in {
+  from { opacity: 0; translate: 0 -8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opponent-effect,
+  .auto-notice { animation: none; }
+}
+
+/* Effets à choix. */
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.option-button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.option-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+}
+
+.option-preview {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.effect-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.effect-warning {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  background: rgba(214, 158, 46, 0.18);
+  border: 1px solid #d69e2e;
+  color: #fbd38d;
+  font-weight: 600;
+}
+
+/* Grand aperçu au-dessus des fenêtres d'effet (au survol d'une miniature). */
+.zoom-preview {
+  position: fixed;
+  z-index: 120;
+  left: 1rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: min(320px, 26vw);
+  pointer-events: none;
+  filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.6));
+}
+
+.zoom-preview img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+
+/* Carte montrée par un joueur : halo doré pulsé. */
+/*
+ * La lueur est sur une couche à part (::after) : la propriété `animation` de la carte (animation de
+ * pose) n'est jamais modifiée, sinon elle rejouait à la fin de la lueur et la carte « tombait ».
+ */
+.card.pinged {
+  outline: 3px solid #f6e05e;
+  outline-offset: 2px;
+}
+.card.pinged::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: card-ping 0.8s ease-in-out 3;
+}
+/* Même animation sous un autre nom : la changer relance la lueur sur la même carte. */
+.card.pinged-alt::after {
+  animation-name: card-ping-alt;
+}
+
+@keyframes card-ping-alt {
+  0%, 100% { box-shadow: inset 0 0 0 0 rgba(246, 224, 94, 0); background: rgba(246, 224, 94, 0); }
+  50% { box-shadow: inset 0 0 22px 6px rgba(246, 224, 94, 0.95); background: rgba(246, 224, 94, 0.18); }
+}
+
+@keyframes card-ping {
+  0%, 100% { box-shadow: inset 0 0 0 0 rgba(246, 224, 94, 0); background: rgba(246, 224, 94, 0); }
+  50% { box-shadow: inset 0 0 22px 6px rgba(246, 224, 94, 0.95); background: rgba(246, 224, 94, 0.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.pinged::after { animation: none; }
+  .resolving-badge { animation: none; }
+}
+
+/* Regarder le dessus du deck, chercher dans le deck, parcourir la défausse. */
+.pile-backdrop {
+  z-index: 95;
+}
+
+.pile-browser {
+  position: relative;
+  width: min(860px, 100%);
+}
+
+.pile-browser-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.pile-browser-count button {
+  width: 2rem;
+  padding: 0.2rem;
+}
+
+.pile-cards {
+  max-height: 52vh;
+  overflow-y: auto;
+  justify-content: center;
+}
+
+.pile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.effect-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.effect-tools button {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* Outil « Révéler X » : miniatures de la main sur toute la largeur, sous les boutons. */
+.reveal-tool {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.revealed-cards {
+  margin: 0.3rem 0;
+}
+
+/* Coût « DON!! −X » : choix des DON!! renvoyées, par groupe. */
+.return-don-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+.return-don-row {
+  width: min(100%, 360px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.3rem 0.25rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 0.8rem;
+}
+.return-don-row small {
+  color: rgba(255, 255, 255, 0.55);
+}
+.return-don-picker .draw-tool {
+  flex: none;
+}
+.own-effect-main .return-don-picker .draw-tool-main:disabled {
+  opacity: 1;
+  min-width: 2.2rem;
+  cursor: default;
+}
+
+/* « − Piocher 2 + » : un seul bloc. */
+.draw-tool {
+  display: inline-flex;
+}
+.draw-tool button {
+  border-radius: 0;
+}
+.draw-tool button:first-child {
+  border-radius: 6px 0 0 6px;
+  padding: 0.25rem 0.45rem;
+}
+.draw-tool button:last-child {
+  border-radius: 0 6px 6px 0;
+  padding: 0.25rem 0.45rem;
+}
+.draw-tool .draw-tool-main {
+  font-weight: 700;
+}
+
+/* Deck / défausse : panneau du bas plus large, au-dessus de la fenêtre d'effet en cours. */
+.opponent-effect.own-effect.dock-wide {
+  width: min(900px, calc(100vw - 2rem));
+}
+
+.pile-dock .opponent-effect,
+.pile-dock .opponent-effect-mini {
+  z-index: 95;
+  background: rgb(22, 30, 58);
+}
+
+.pile-dock .pile-cards {
+  max-height: 40vh;
+  justify-content: flex-start;
+}
+
+.pile-dock .pile-browser-count {
+  justify-content: flex-start;
+}
+
+.effect-head {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+
+.effect-head .rules-thumb {
+  width: 90px;
+  flex: 0 0 auto;
+}
+
+.effect-text {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.own-effect-main > .effect-text {
+  margin: 0;
+  color: #cbd5f5;
+}
+
+.effect-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+/* Une étape : un bloc au liseré doré, ses contrôles à leur taille naturelle. */
+.effect-steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.55rem 0.7rem;
+  border-left: 3px solid #ecc94b;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.effect-steps li > span {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.effect-steps li.done {
+  border-left-color: #68d391;
+  opacity: 0.6;
+}
+
+/* Étape en attente du paiement du coût. */
+.effect-steps li.waiting {
+  border-left-color: rgba(255, 255, 255, 0.2);
+}
+
+.effect-steps li.waiting > span {
+  opacity: 0.55;
+}
+
+.effect-steps li.done em {
+  color: #68d391;
+}
+
+/* Condition « If … » d'une étape : remplie, non remplie ou à vérifier par le joueur. */
+.step-cond {
+  font-size: 0.78rem;
+  opacity: 0.9;
+}
+
+.step-cond.ok {
+  color: #68d391;
+}
+
+.step-cond.ko {
+  color: #fc8181;
+}
+
+.step-cond.unknown {
+  color: #f6c96b;
+}
+
+.effect-steps li.cond-false {
+  border-left-color: rgba(255, 255, 255, 0.2);
+}
+
+.effect-steps li.cond-false > span {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/*
+ * Contrôles d'une étape : les miniatures et les consignes prennent toute la largeur,
+ * les boutons se rangent côte à côte en dessous.
+ */
+.step-controls,
+.step-controls > div:not(.return-don-picker) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.step-controls,
+.step-controls > div {
+  width: 100%;
+}
+
+.step-controls > div > :is(.rules-thumbs, p, ol, .effect-tools) {
+  flex-basis: 100%;
+  margin-block: 0;
+}
+
+/* Boutons d'action des effets : dorés et compacts. */
+.step-controls button:not(.rules-thumb, .link),
+.own-effect-main .reveal-tool > button {
+  min-height: 2rem;
+  padding: 0.35rem 1rem;
+  border: 1px solid #f6e05e;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f6d65c, #dca62a);
+  color: #1a202c;
+  font-size: 0.85rem;
+  font-weight: 800;
+  box-shadow: 0 2px 0 #8a6414;
+  transition: filter 0.15s, translate 0.15s, box-shadow 0.15s;
+}
+
+.step-controls button:not(.rules-thumb, .link):hover:not(:disabled),
+.own-effect-main .reveal-tool > button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.step-controls button:not(.rules-thumb, .link):active:not(:disabled),
+.own-effect-main .reveal-tool > button:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: 0 0 0 #8a6414;
+}
+
+.step-controls button:not(.rules-thumb, .link):disabled,
+.own-effect-main .reveal-tool > button:disabled {
+  opacity: 1;
+  border-color: rgba(236, 201, 75, 0.3);
+  background: rgba(236, 201, 75, 0.08);
+  color: rgba(255, 255, 255, 0.45);
+  box-shadow: none;
+}
+
+/* Boutons secondaires (outils, « − / + », ordre des Vies) : discrets. */
+.own-effect-main .effect-tools button,
+.own-effect-main .draw-tool button,
+.step-controls .life-order button {
+  min-height: 1.9rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.own-effect-main .effect-tools button:hover:not(:disabled),
+.own-effect-main .draw-tool button:hover:not(:disabled),
+.step-controls .life-order button:hover:not(:disabled) {
+  border-color: #f6e05e;
+  background: rgba(236, 201, 75, 0.14);
+}
+
+.own-effect-main .effect-tools button.selected {
+  border-color: #f6e05e;
+  background: rgba(236, 201, 75, 0.25);
+}
+
+.own-effect-main .draw-tool button {
+  min-width: 1.9rem;
+  border-radius: 0;
+  translate: none;
+}
+
+.own-effect-main .draw-tool button + button {
+  border-left: 0;
+}
+
+.own-effect-main .draw-tool button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.own-effect-main .draw-tool button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+/* Pied de la fenêtre : valider, annuler, résoudre à la main. */
+.effect-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.effect-footer .modal-actions {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.effect-footer .modal-actions button {
+  padding: 0.4rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.effect-footer .manual-toggle {
+  font-size: 0.8rem;
+}
+
+.effect-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--gold-text);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+/* Bandeau quand l'adversaire décide (Trigger, effet) ou demande une annulation. */
+.pending-banner {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 82;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: rgba(14, 22, 58, 0.95);
+  color: #fff;
+  font-size: 0.9rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.pending-banner.undo {
+  bottom: 4rem;
+}
+
+/* Annonces de l'automatisme des effets : en haut, sans gêner les clics. */
+.auto-notices {
+  position: fixed;
+  top: 3.4rem;
+  left: 50%;
+  z-index: 83;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: 92vw;
+  pointer-events: none;
+  transition: opacity 0.3s ease-in;
+}
+
+.auto-notices.leaving {
+  opacity: 0;
+}
+
+.auto-notice {
+  animation: auto-notice-in 0.25s ease-out;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: rgba(14, 22, 58, 0.95);
+  color: #fff;
+  font-size: 0.85rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.game-over {
+  align-items: center;
+  width: min(460px, 100%);
+}
+
+.game-over.won h2 {
+  font-size: 2.4rem;
+  color: #f6e05e;
+}
+
+.game-over.lost h2 {
+  font-size: 2.4rem;
+}
+
+.toast {
+  position: fixed;
+  top: 0.8rem;
+  right: 0.8rem;
+  z-index: 120;
+  max-width: 360px;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: #1a202c;
+  border: 1px solid #f6e05e;
+  color: #fff;
+  font-size: 0.88rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Avant-partie : choix du deck et lancer de dés ---------- */
+
+.lobby-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(5, 10, 30, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.lobby {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.3rem 1.5rem;
+  border: 1px solid var(--gold);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 0%, var(--mat) 0%, var(--mat-deep) 100%);
+  color: #fff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+
+.lobby h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 900;
+  text-shadow: 0 2px 0 var(--accent);
+}
+
+.lobby-players {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.lobby-vs {
+  font-size: 1.4rem;
+  font-weight: 900;
+  font-style: italic;
+  color: #f6e05e;
+}
+
+.lobby-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.6rem;
+  border: 1px dashed rgba(214, 178, 94, 0.45);
+  border-radius: 12px;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.lobby-player span {
+  color: var(--gold-text);
+}
+
+.lobby-player.ready {
+  border: 1px solid #68d391;
+  background: rgba(47, 133, 90, 0.18);
+}
+
+.leader-icon {
+  display: block;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border: 2px solid var(--accent);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.leader-icon.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  border-color: rgba(214, 178, 94, 0.5);
+  color: var(--gold-text);
+  font-weight: 800;
+}
+
+.lobby-decks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.45rem;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.lobby-decks button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid rgba(214, 178, 94, 0.35);
+  border-radius: 10px;
+  background: rgba(10, 18, 48, 0.6);
+  color: #fff;
+  text-align: left;
+}
+
+.lobby-decks button:not(:disabled):hover {
+  border-color: #f6e05e;
+}
+
+.lobby-decks button.selected {
+  border: 2px solid #f6e05e;
+  background: rgba(214, 178, 94, 0.2);
+}
+
+.lobby-deck-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lobby-deck-name strong,
+.lobby-deck-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-deck-name small {
+  color: var(--gold-text);
+}
+
+.lobby-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.lobby-lock {
+  padding: 0.65rem 1.2rem;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.lobby-wait {
+  margin: 0;
+  text-align: center;
+  color: var(--gold-text);
+}
+
+.lobby-error {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  background: rgba(192, 57, 43, 0.85);
+  font-size: 0.85rem;
+}
+
+/* Préparation d'une partie contre l'IA (ouverte depuis l'accueil). */
+.ai-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+
+.ai-options button.selected {
+  outline: 2px solid var(--gold-text);
+}
+
+@media (pointer: coarse) and (max-height: 500px) {
+  .ai-setup {
+    max-height: 100dvh;
+    overflow: auto;
+    gap: 0.35rem;
+  }
+  .ai-setup h2 {
+    font-size: 1.2rem !important;
+  }
+  .ai-setup .lobby-decks .deck-art {
+    width: 64px !important;
+    height: 90px !important;
+  }
+  .ai-setup .ai-options button,
+  .ai-setup .ai-options select {
+    padding-block: 0.25rem;
+    min-height: 0;
+  }
+  /* La description du niveau prendrait la place du bouton « Commencer ». */
+  .ai-setup .ai-hint {
+    display: none;
+  }
+  .ai-setup .lobby-lock {
+    padding-block: 0.35rem;
+    font-size: 0.9rem;
+  }
+}
+
+.lobby-paste {
+  padding: 0.6rem;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* ---------- Écran VS (façon jeu de combat) ---------- */
+
+.vs-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  overflow: hidden;
+  background: #070b1c;
+  color: #fff;
+}
+
+/*
+ * Ouverture : les deux panneaux s'écartent le long de la diagonale et le « VS » s'efface,
+ * révélant l'écran de mulligan déjà en place derrière. Durée : OPEN_MS (DeckSelect.tsx).
+ * Seuls transform et opacity sont animés : l'animation reste légère.
+ */
+.vs-screen.opening {
+  background: transparent;
+  pointer-events: none;
+}
+
+.vs-screen.opening .vs-left {
+  animation: vs-open-left 0.75s cubic-bezier(0.7, 0, 0.3, 1) both;
+}
+
+.vs-screen.opening .vs-right {
+  animation: vs-open-right 0.75s cubic-bezier(0.7, 0, 0.3, 1) both;
+}
+
+.vs-screen.opening .vs-badge {
+  animation: vs-badge-out 0.4s ease-in both;
+}
+
+/* Partie classée : bandeau doré en haut et Elo sous chaque pseudo. */
+.vs-ranked {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.5rem 1.6rem;
+  border: 2px solid #f2c14e;
+  border-radius: 999px;
+  background: rgba(7, 11, 28, 0.8);
+  color: #f2c14e;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  animation: vs-fade 0.4s ease 0.3s both;
+}
+.vs-ranked span { font-size: clamp(1.1rem, 2.2vw, 1.6rem); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: 0.04em; }
+.vs-ranked small { font-size: 0.9rem; color: #fff; opacity: 0.85; }
+.vs-elo {
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  font-weight: 800;
+  color: #f2c14e;
+}
+.vs-screen.opening .vs-ranked,
+.vs-screen.opening .vs-footer {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+@keyframes vs-open-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-105%); }
+}
+
+@keyframes vs-open-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(105%); }
+}
+
+@keyframes vs-badge-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+/* Deux moitiés coupées en diagonale : moi en rouge à gauche, l'adversaire en bleu à droite. */
+.vs-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 58%;
+  overflow: hidden;
+}
+
+.vs-left {
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, 78% 100%, 0 100%);
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 26px),
+    linear-gradient(135deg, #7a1d16, var(--accent) 55%, #3a0d0a);
+  animation: vs-in-left 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+.vs-right {
+  right: 0;
+  clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%);
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 26px),
+    linear-gradient(225deg, #0c1640, var(--mat) 55%, #2b4cc0);
+  animation: vs-in-right 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.12s both;
+}
+
+@keyframes vs-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes vs-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+/* Le Leader, en grand, légèrement incliné. */
+.vs-art {
+  position: absolute;
+  top: 50%;
+  height: min(78vh, 82vw);
+  aspect-ratio: 600 / 838;
+  border-radius: 18px;
+  object-fit: cover;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  border: 4px solid rgba(255, 255, 255, 0.85);
+}
+
+.vs-left .vs-art {
+  left: 8%;
+  transform: translateY(-55%) rotate(-6deg);
+  animation: vs-art-left 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.25s both;
+}
+
+.vs-right .vs-art {
+  right: 8%;
+  transform: translateY(-55%) rotate(6deg);
+  animation: vs-art-right 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.37s both;
+}
+
+@keyframes vs-art-left {
+  from { opacity: 0; transform: translate(-40%, -55%) rotate(-18deg) scale(0.9); }
+  to { opacity: 1; transform: translateY(-55%) rotate(-6deg); }
+}
+
+@keyframes vs-art-right {
+  from { opacity: 0; transform: translate(40%, -55%) rotate(18deg) scale(0.9); }
+  to { opacity: 1; transform: translateY(-55%) rotate(6deg); }
+}
+
+/* Après les dés : le gagnant ressort, le perdant s'assombrit. */
+.vs-side.loser .vs-art {
+  filter: grayscale(0.6) brightness(0.6);
+  transition: filter 0.4s;
+}
+
+.vs-side.winner .vs-art {
+  box-shadow:
+    0 0 0 4px #f6e05e,
+    0 0 60px rgba(246, 224, 94, 0.75),
+    0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.vs-caption {
+  position: absolute;
+  bottom: 9%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.8);
+  animation: vs-fade 0.4s ease 0.7s both;
+}
+
+.vs-left .vs-caption {
+  left: 5%;
+}
+
+.vs-right .vs-caption {
+  right: 5%;
+  text-align: right;
+}
+
+.vs-player {
+  font-size: clamp(1.6rem, 3.6vw, 3rem);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.vs-leader {
+  font-size: clamp(1rem, 1.8vw, 1.4rem);
+  font-weight: 700;
+  color: #f6e05e;
+}
+
+.vs-deck {
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
+@keyframes vs-fade {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Le dé de chaque joueur, entre son Leader et le centre. */
+.vs-die {
+  position: absolute;
+  top: 50%;
+  animation: vs-drop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.vs-left .vs-die {
+  left: 60%;
+}
+
+.vs-right .vs-die {
+  right: 60%;
+}
+
+@keyframes vs-drop {
+  from { opacity: 0; transform: translateY(-140px) scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+.vs-side.winner .die {
+  box-shadow:
+    0 0 0 4px #f6e05e,
+    0 0 30px rgba(246, 224, 94, 0.85);
+}
+
+/* Le « VS » s'abat au centre. */
+.vs-badge {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  font-size: clamp(5rem, 14vw, 11rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  color: #f6e05e;
+  -webkit-text-stroke: 4px #8e2a22;
+  text-shadow:
+    0 6px 0 #8e2a22,
+    0 0 40px rgba(246, 224, 94, 0.6);
+  animation: vs-slam 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.55s both, vs-shake 0.3s linear 1.05s;
+}
+
+@keyframes vs-slam {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(4) rotate(-12deg); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+}
+
+@keyframes vs-shake {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(-52%, -49%); }
+  50% { transform: translate(-48%, -51%); }
+  75% { transform: translate(-51%, -50%); }
+}
+
+.vs-footer {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.vs-status {
+  margin: 0;
+  padding: 0.4rem 1.2rem;
+  border-radius: 999px;
+  background: rgba(7, 11, 28, 0.75);
+  font-size: 1.1rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.vs-status.result {
+  color: #f6e05e;
+  font-size: 1.4rem;
+  animation: vs-fade 0.35s ease both;
+}
+
+.vs-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+}
+
+.vs-second {
+  padding: 0.65rem 1.2rem;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  background: rgba(7, 11, 28, 0.8);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.vs-second:hover {
+  border-color: #f6e05e;
+}
+
+/* Écran de mulligan : aperçu de la carte survolée à gauche, main de départ à droite. */
+.mulligan-layout {
+  display: grid;
+  grid-template-columns: clamp(220px, 20vw, 320px) minmax(0, 900px);
+  align-items: center;
+  gap: 1rem;
+  max-height: calc(100vh - 2rem);
+}
+
+/* Hauteur fixe : dans l'aperçu, l'image prend la place laissée par le texte. */
+.mulligan-layout > .preview {
+  height: min(78vh, 720px);
+  overflow-y: auto;
+}
+
+.mulligan-layout > .preview img {
+  max-height: none;
+}
+
+.mulligan-layout > .preview.empty {
+  min-height: 200px;
+  background: rgba(20, 32, 80, 0.85);
+  border-color: var(--gold);
+  color: var(--gold-text);
+}
+
+.mulligan-hand img {
+  cursor: zoom-in;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.mulligan-hand img:hover,
+.mulligan-hand img:focus-visible {
+  transform: translateY(-8px) scale(1.04);
+  box-shadow: 0 0 0 3px #f6e05e, 0 12px 24px rgba(0, 0, 0, 0.55);
+  outline: none;
+}
+
+@media (max-width: 900px) {
+  .mulligan-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mulligan-layout > .preview {
+    display: none;
+  }
+}
+
+/* Écran de mulligan : la main de départ en grand. */
+.lobby.mulligan {
+  width: min(900px, 100%);
+  align-items: center;
+}
+
+.mulligan-hand {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.mulligan-hand img {
+  width: min(150px, 18%);
+  aspect-ratio: 600 / 838;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  /* « backwards » : une fois distribuée, la carte retrouve ses styles (effet de survol compris). */
+  animation: deal 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+
+@keyframes deal {
+  from { opacity: 0; transform: translateY(-40px) rotate(-8deg) scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+
+/*
+ * Fin de partie (GameOverVersus.tsx) : mêmes panneaux que l'écran de début, qui se referment
+ * sur le plateau (fond transparent tant qu'ils glissent), puis le résultat et l'Elo.
+ */
+.vs-screen.vs-end {
+  background: transparent;
+}
+
+.vs-crown {
+  position: absolute;
+  top: 7%;
+  z-index: 1;
+  padding: 0.3rem 1.1rem;
+  border-radius: 999px;
+  background: #f6e05e;
+  color: #3a0d0a;
+  font-size: clamp(1rem, 2vw, 1.5rem);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 30px rgba(246, 224, 94, 0.7);
+  animation: vs-crown 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.vs-left .vs-crown {
+  left: 10%;
+}
+
+.vs-right .vs-crown {
+  right: 10%;
+}
+
+@keyframes vs-crown {
+  from { opacity: 0; transform: scale(2.5) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+
+.vs-elo {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+  animation: vs-fade 0.35s ease both;
+}
+
+.vs-right .vs-elo {
+  justify-content: flex-end;
+}
+
+.vs-elo-value {
+  font-size: clamp(1.6rem, 3.2vw, 2.6rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.vs-elo-unit {
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.vs-elo-delta {
+  padding: 0.05rem 0.55rem;
+  border-radius: 8px;
+  font-size: clamp(1.1rem, 2vw, 1.6rem);
+  font-weight: 900;
+  animation: vs-crown 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.2s both;
+}
+
+.vs-elo-delta.up {
+  background: rgba(63, 166, 107, 0.9);
+}
+
+.vs-elo-delta.down {
+  background: rgba(192, 80, 77, 0.9);
+}
+
+.vs-elo-delta.pending {
+  background: rgba(7, 11, 28, 0.6);
+  animation: none;
+}
+
+.vs-outcome {
+  margin: 0;
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  line-height: 1;
+  -webkit-text-stroke: 2px #3a0d0a;
+  text-shadow: 0 5px 0 #3a0d0a, 0 0 30px rgba(0, 0, 0, 0.6);
+  animation: vs-outcome 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes vs-outcome {
+  from { opacity: 0; transform: scale(3) rotate(-10deg); }
+  to { opacity: 1; transform: none; }
+}
+
+.vs-outcome.won {
+  color: #f6e05e;
+}
+
+.vs-outcome.lost {
+  color: #c9ced8;
+}
+
+.vs-note {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: normal;
+  text-align: center;
+  max-width: min(640px, 90vw);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vs-crown,
+  .vs-elo,
+  .vs-elo-delta,
+  .vs-outcome {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mulligan-hand img,
+  .vs-left,
+  .vs-right,
+  .vs-art,
+  .vs-badge,
+  .vs-caption,
+  .vs-die {
+    animation: none !important;
+  }
+}
+
+/* Dés : une face 3 × 3 avec des points, qui tourne pendant le lancer. */
+.die {
+  width: 84px;
+  height: 84px;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ffffff, #e2ddd2);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+.die .pip {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: inset 0 2px 2px rgba(0, 0, 0, 0.35);
+}
+
+.die.rolling {
+  animation: die-roll 0.45s linear infinite;
+}
+
+@keyframes die-roll {
+  0% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-14px) rotate(90deg); }
+  50% { transform: translateY(0) rotate(180deg); }
+  75% { transform: translateY(-8px) rotate(270deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die.rolling {
+    animation: none;
+  }
+}
+
+.dice-result {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #f6e05e;
+}
+
+/* ---------- Choix de l'illustration DON!! ---------- */
+
+.don-picker {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+}
+
+.don-picker::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.don-picker-body {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 50px);
+  padding: 0.9rem;
+  gap: 0.5rem;
+}
+
+.don-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.don-picker-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.don-picker-head input {
+  flex: 1;
+  min-width: 0;
+}
+
+.don-picker-count {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.don-picker-upload {
+  margin-left: 0.5rem;
+  color: #f6e05e;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.don-picker-error {
+  color: #fc8181;
+}
+
+.don-picker-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 0.6rem;
+  padding: 4px;
+}
+
+.don-picker-grid button {
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.don-picker-grid img {
+  width: 100%;
+  aspect-ratio: 680 / 1000;
+  object-fit: cover;
+  border-radius: 5px;
+  background: var(--bg);
+}
+
+.don-picker-grid button.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Choix du tapis de jeu. */
+.mat-picker-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.7rem;
+  padding: 4px;
+}
+.mat-picker-grid button {
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.8rem;
+  text-align: center;
+}
+.mat-picker-grid button.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.mat-swatch {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  border: 1px solid var(--gold);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
+}
+.mat-swatch.default {
+  background: radial-gradient(ellipse at 50% 50%, var(--mat) 0%, var(--mat-deep) 100%);
+}
+.mat-swatch.upload {
+  background: var(--bg);
+  border-style: dashed;
+  font-size: 2rem;
+  color: var(--muted);
+}
+
+/* ---------- Page d'accueil ---------- */
+
+/* Illustration plein écran ; le panneau se place à gauche pour laisser Luffy et le soleil visibles. */
+.home {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 2rem clamp(1rem, 6vw, 7rem);
+  background-color: #0e1a3d;
+  background-size: cover;
+  background-position: center 40%;
+  color: #fff;
+}
+
+.home-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 18, 48, 0.78) 0%, rgba(10, 18, 48, 0.35) 38%, transparent 60%);
+  pointer-events: none;
+}
+
+.home-panel {
+  position: relative;
+  width: min(380px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.75rem 1.6rem 1.25rem;
+  border: 1px solid var(--gold);
+  border-radius: 16px;
+  background: rgba(20, 32, 80, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.home-title {
+  margin: 0;
+  font-size: clamp(2.4rem, 4vw, 3.2rem);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow:
+    0 2px 0 var(--accent),
+    0 4px 18px rgba(0, 0, 0, 0.5);
+}
+
+.home-tagline {
+  margin: -0.25rem 0 0.5rem;
+  color: var(--gold-text);
+  font-size: 0.95rem;
+}
+
+.home-field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--gold-text);
+}
+
+.home-panel input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(214, 178, 94, 0.45);
+  border-radius: 8px;
+  background: rgba(10, 18, 48, 0.65);
+  color: #fff;
+}
+
+.home-panel input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.home-panel input:focus-visible {
+  outline: 2px solid #f6e05e;
+  outline-offset: 1px;
+}
+
+.home-panel button {
+  padding: 0.65rem 0.9rem;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.home-primary {
+  margin-top: 0.25rem;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.05rem;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.home-primary:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+
+.home-join {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.home-join input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, Consolas, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.home-join button,
+.home-secondary {
+  border: 1px solid var(--gold);
+  background: rgba(214, 178, 94, 0.18);
+  color: #fff;
+}
+
+.home-join button:not(:disabled):hover,
+.home-secondary:not(:disabled):hover {
+  background: rgba(214, 178, 94, 0.32);
+}
+
+.home-or {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.8rem;
+}
+
+.home-or::before,
+.home-or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid rgba(214, 178, 94, 0.35);
+}
+
+.home-status,
+.home-hint,
+.home-error {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.home-status,
+.home-hint {
+  color: var(--gold-text);
+}
+
+.home-error {
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: rgba(192, 57, 43, 0.85);
+  color: #fff;
+}
+
+.home-legal {
+  margin: 0.5rem 0 0;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Encart du compte sur l'accueil. */
+.home-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(10, 18, 48, 0.55);
+  font-size: 0.85rem;
+}
+
+.home-account-hint {
+  flex-basis: 100%;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.75rem;
+}
+
+.home-panel button.link,
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #f6e05e;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.home-transfer {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+/* Fenêtre de compte : mêmes couleurs que l'accueil. */
+.account-dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  background: #142050;
+  color: #fff;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+
+.account-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.account-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.account-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.account-dialog h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.account-dialog header button {
+  border: none;
+  background: none;
+  color: #fff;
+}
+
+.account-dialog label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--gold-text);
+}
+
+.account-dialog input {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(214, 178, 94, 0.45);
+  border-radius: 8px;
+  background: rgba(10, 18, 48, 0.75);
+  color: #fff;
+}
+
+.account-dialog input:focus-visible {
+  outline: 2px solid #f6e05e;
+  outline-offset: 1px;
+}
+
+.account-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.account-error,
+.account-info {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.account-error {
+  background: rgba(192, 57, 43, 0.85);
+}
+
+.account-info {
+  background: rgba(47, 133, 90, 0.85);
+}
+
+.account-submit {
+  padding: 0.65rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+/* Signaler un bug. */
+.bug-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+/* Le temps de la capture d'écran, la fenêtre et son fond disparaissent. */
+.bug-dialog.capturing,
+.bug-dialog.capturing::backdrop {
+  opacity: 0;
+}
+
+.bug-dialog textarea {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(214, 178, 94, 0.45);
+  border-radius: 8px;
+  background: rgba(10, 18, 48, 0.75);
+  color: #fff;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.bug-shot {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--gold-text);
+}
+
+.bug-shot small {
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.bug-shot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bug-file {
+  cursor: pointer;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(214, 178, 94, 0.45);
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 400;
+}
+
+.bug-file input {
+  display: none;
+}
+
+.bug-shot img {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+}
+
+.account-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+/* Écran étroit : panneau centré en bas, l'illustration reste visible au-dessus. */
+@media (max-width: 700px) {
+  .home {
+    align-items: flex-end;
+    justify-content: center;
+    background-position: 55% center;
+  }
+  .home-shade {
+    background: linear-gradient(0deg, rgba(10, 18, 48, 0.85) 0%, rgba(10, 18, 48, 0.3) 55%, transparent 80%);
+  }
+}
+
+/* ---------- Éditeur de deck (structure façon Duelingbook, couleurs d'OPSimu) ---------- */
+
+.builder-save {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.builder-check {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+}
+.builder-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.import-dialog {
+  width: min(560px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+}
+.import-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.import-dialog h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+}
+.import-dialog label {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+}
+.import-dialog textarea {
+  width: 100%;
+  font: 0.85rem/1.4 ui-monospace, Consolas, monospace;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+.import-file {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.import-help ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.import-detected {
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #2f855a;
+}
+.deck-import label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/*
+ * ---------- Écrans bas (portables 1280×720, fenêtre ~585 px utiles) ----------
+ * La hauteur limite la taille des cartes : on resserre les marges et la barre du haut
+ * pour rendre chaque pixel vertical au tapis.
+ */
+@media (max-height: 700px) and (min-width: 1001px) {
+  :root {
+    --cw: clamp(
+      40px,
+      min(calc((100vh - 50px) / 8.7), calc((100vw - var(--side-left) - var(--side-right) - 170px) / 9.6)),
+      170px
+    );
+  }
+  /* La colonne de droite défile plutôt que d'écraser le journal et le chat. */
+  .side-right {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .side-right > * {
+    flex-shrink: 0;
+  }
+  .side-right .log-chat {
+    min-height: 9rem;
+  }
+  .app {
+    padding: 0.25rem 0.5rem 0.25rem;
+    gap: 0.25rem;
+  }
+  .topbar h1 {
+    font-size: 1.1rem;
+  }
+  .topbar button {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+  .playmat {
+    padding: 6px;
+    gap: 6px;
+  }
+}
+
+/* ---------- Petits écrans : colonnes empilées, cartes calées sur la largeur ---------- */
+
+@media (max-width: 1000px) {
+  :root {
+    --cw: clamp(28px, calc((100vw - 120px) / 9.6), 80px);
+  }
+  .app {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  .table {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .playmat {
+    justify-self: center;
+  }
+  .side-left > .preview {
+    display: none;
+  }
+}
+
+/* ---------- Replays ---------- */
+.replays-page { overflow: auto; }
+.replay-list { list-style: none; margin: 0 auto; padding: 0; width: min(980px, 100%); display: flex; flex-direction: column; gap: 0.4rem; }
+.replay-row { display: grid; grid-template-columns: 7.5rem 1fr auto 1fr 6rem auto auto auto; align-items: center; gap: 0.6rem; padding: 0.45rem 0.7rem; border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+.replay-row.result-win { border-left-color: #3fa66b; }
+.replay-row.result-loss { border-left-color: #c0504d; }
+.replay-date { font-size: 0.8rem; color: var(--muted); }
+.replay-side { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.replay-side > span, .replay-result { display: flex; flex-direction: column; min-width: 0; }
+.replay-side small, .replay-result small { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.replay-vs { color: var(--muted); font-size: 0.8rem; }
+.replay-result { font-weight: 700; }
+.replay-watch { white-space: nowrap; }
+.replay-share { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; white-space: nowrap; }
+.replay-share .link { font-size: 0.72rem; }
+.replay-notice { color: #8fd3a8; }
+.ranked-queue { text-align: center; }
+.ranked-badge { color: #f2c14e; font-weight: 600; }
+.ranked-search, .ranked-found { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem 1rem; }
+.ranked-muted { color: var(--muted); font-size: 0.85rem; }
+.ranked-found strong { color: #f2c14e; font-size: 1.2rem; }
+.ranked-spinner { width: 2.2rem; height: 2.2rem; border: 3px solid var(--border); border-top-color: #f2c14e; border-radius: 50%; animation: ranked-spin 0.9s linear infinite; }
+@keyframes ranked-spin { to { transform: rotate(360deg); } }
+.ladder-me { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.2rem; margin: 0 auto 0.8rem; padding: 0.6rem 0.9rem; width: min(720px, 100%); border: 1px solid var(--border); border-radius: 8px; background: rgba(0, 0, 0, 0.3); }
+.ladder-elo { font-weight: 700; color: #f2c14e; }
+.ladder-muted { color: var(--muted); font-size: 0.85rem; }
+.ladder-table { margin: 0 auto; width: min(720px, 100%); border-collapse: collapse; }
+.ladder-table th, .ladder-table td { padding: 0.35rem 0.6rem; text-align: left; border-bottom: 1px solid var(--border); }
+.ladder-table th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+.ladder-table tr.ladder-mine td { background: rgba(242, 193, 78, 0.12); }
+.replay-controls { display: flex; flex-direction: column; gap: 0.35rem; }
+.replay-buttons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; }
+.replay-buttons button { padding: 0.3rem 0; }
+.replay-play { background: var(--accent); color: #fff; border: none; font-weight: 700; }
+.replay-controls input[type='range'] { width: 100%; }
+.replay-pos { font-size: 0.78rem; color: var(--muted); text-align: center; }
+.replay-options { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+@media (max-width: 760px) {
+  .replay-row { grid-template-columns: 1fr 1fr; }
+}
+
+/* Musique de fond (MusicPlayer.tsx) : bouton haut-parleur, curseur de volume au survol. */
+.music { display: inline-flex; align-items: center; gap: 0.4rem; }
+.music-toggle, .music-next { min-width: 2.2rem; padding-inline: 0.4rem; }
+.music-volume { width: 90px; accent-color: #f2c14e; cursor: pointer; }
+
+/* Statistiques personnelles */
+.stats-filters { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; justify-content: center; margin: 0 auto 0.8rem; width: min(820px, 100%); }
+.stats-filters select { margin-left: 0.3rem; }
+.stats-views { display: flex; justify-content: center; gap: 0.4rem; }
+.stats-views button[aria-pressed="true"] { border-color: #f2c14e; color: #f2c14e; }
+.stats-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0 auto 1rem; width: min(820px, 100%); }
+.stats-tile { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.6rem; border: 1px solid var(--border); border-radius: 8px; background: rgba(0, 0, 0, 0.3); }
+.stats-tile-title { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.stats-tile .stats-rate { font-size: 1.6rem; }
+.stats-rate { font-weight: 700; color: #f2c14e; }
+.stats-rate.good { color: #3fa66b; }
+.stats-rate.bad { color: #d9534f; }
+.stats-deck { margin: 0 auto 1rem; padding: 0.6rem 0.8rem; width: min(820px, 100%); border: 1px solid var(--border); border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+.stats-deck-head { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.4rem; }
+.stats-deck-title { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.stats-deck-rate { white-space: nowrap; font-size: 1.1rem; }
+.stats-matchups { width: 100%; }
+.stats-opp { display: flex; align-items: center; gap: 0.5rem; }
+.stats-h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+.stats-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.stats-history li { display: grid; grid-template-columns: 6rem 1fr auto 1fr 5.5rem 5rem; gap: 0.5rem; align-items: center; padding: 0.3rem 0.6rem; border-left: 4px solid var(--muted); border-radius: 6px; background: rgba(0, 0, 0, 0.2); font-size: 0.9rem; }
+.stats-history li.result-win { border-left-color: #3fa66b; }
+.stats-history li.result-loss { border-left-color: #d9534f; }
+@media (max-width: 640px) {
+  .stats-tiles { grid-template-columns: 1fr; }
+  .stats-history li { grid-template-columns: 1fr 1fr; }
+}
+
+/* Survol d'une miniature de ciblage (assistant d'effets) : la carte visée s'illumine sur le tapis. */
+.card.target-glow {
+  outline: 3px solid #6ee7ff;
+  outline-offset: 3px;
+  z-index: 5;
+}
+.card.target-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 18px 6px rgba(110, 231, 255, 0.85), inset 0 0 14px 4px rgba(110, 231, 255, 0.6);
+}
+
+/* DON!! qui vient d'être attachée : son vol vers la carte est dans ui/useCardFlights.ts (flyDon). */
+
+/* ---------- Glisser-déposer ---------- */
+/* Carte qui suit la souris (remplace l'aperçu grisé du navigateur). */
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  width: clamp(60px, 6vw, 96px);
+  aspect-ratio: 5 / 7;
+  margin: calc(clamp(60px, 6vw, 96px) * -0.7) 0 0 calc(clamp(60px, 6vw, 96px) * -0.5);
+  pointer-events: none;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(255, 255, 255, 0.5);
+  transition: rotate 0.12s ease-out;
+  scale: 1.08;
+  animation: ghost-pick 0.15s ease-out;
+}
+.drag-ghost img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+@keyframes ghost-pick {
+  from { scale: 0.9; opacity: 0.4; }
+}
+.card-slot.drag-origin > .card {
+  opacity: 0.3;
+  filter: grayscale(0.6);
+}
+/* Tri de la main : toute la main reçoit le dépôt, les cartes glissent en direct (voir Hand). */
+.hand .card-slot {
+  transition: transform 0.22s ease-out;
+}
+.hand .card {
+  transition: transform 0.15s, opacity 0.18s, filter 0.18s;
+}
+.hand.mine.sorting {
+  pointer-events: auto;
+}
+.hand.sorting .card-slot:hover {
+  transform: translateY(var(--lift)) rotate(var(--rot));
+}
+
+/* Bloc de tour : informations, Fin de tour et Annuler. */
+.turn .end-turn {
+  margin-top: 0.5rem;
+  padding: 0.7rem 0.3rem;
+  font-size: 1.15rem;
+  /* Colonne étroite : le rappel « Espace » passe à la ligne au lieu de déborder. */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.turn .undo {
+  margin-top: 0.4rem;
+  padding: 0.35rem;
+  background: transparent;
+  font-size: 0.85rem;
+}
+
+.turn .undo small {
+  opacity: 0.6;
+}
+
+/* Bouton Fin de tour : rappel du raccourci clavier. */
+.end-turn .key-space {
+  display: inline-block;
+  margin-left: 0.5em;
+  padding: 0 0.45em;
+  border: 1px solid currentColor;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 0.72em;
+  opacity: 0.85;
+  vertical-align: middle;
+}
+
+/* Confirmation dans le simulateur (abandon…). */
+.confirm-dialog .confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.confirm-dialog .confirm-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.6rem;
+}
+.confirm-danger {
+  background: #c53030;
+  color: #fff;
+  border-color: #c53030;
+}
+.confirm-danger:hover {
+  background: #e53e3e;
+}
+
+/* Boutons de son sur l'accueil (coin haut droit). */
+.home-sound {
+  position: absolute;
+  top: 0.8rem;
+  right: 0.8rem;
+  z-index: 3;
+}
+
+/* ---------- Éditeur : chargement, ordre libre, sleeves, liens ---------- */
+/* Nom de la carte sous l'image, visible tant qu'elle se charge. */
+.sleeve-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.sleeve-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-radius: 8px;
+}
+.sleeve-choice.selected {
+  outline: 2px solid var(--accent);
+}
+.sleeve-swatch {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  aspect-ratio: 5 / 7;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+.sleeve-import {
+  font-size: 1.6rem;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* DON!! en jeu, au milieu au-dessus de la zone de coût. */
+.don-total {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 5;
+  translate: -50% -50%;
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: rgba(14, 22, 58, 0.92);
+  color: #fff;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  cursor: default;
+}
+.don-total strong {
+  font-size: 0.9rem;
+}
+
+.sort-hand {
+  white-space: nowrap;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+/* Coupure en partie : voile et compte à rebours, au-dessus de la table et des écrans d'avant-partie. */
+.reconnect-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 10, 20, 0.75);
+}
+.reconnect-box {
+  max-width: min(26rem, 90vw);
+  padding: 1.5rem 2rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: #101a2c;
+  color: #fff;
+  text-align: center;
+}
+.reconnect-box h2 { margin: 0; }
+.reconnect-count { margin: 0.5rem 0; font-size: 2.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reconnect-note { color: #ffc75a; }
+
+/* Pas de sélection de texte ni d'images en maintenant le clic : seuls le texte des cartes (panneau de gauche),
+   le journal / chat et les champs de saisie restent sélectionnables. */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable='true'],
+.preview, .preview *,
+.log, .log *, .chat-messages, .chat-messages * { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-select: none; user-select: none; }
+
+/* Carte en vol vers la Vie, la défausse ou un deck (voir ui/useCardFlights.ts). */
+.card-flight { filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45)); will-change: translate, scale; }
+.card-flight .card { position: static; animation: none; }
+
+/*
+ * Leader en lévitation, comme sur un hoverboard : trois mouvements lents de durées différentes
+ * (montée / descente, balancement, léger souffle) qui ne se resynchronisent presque jamais, donc
+ * jamais de boucle visible. Centrés sur la position de repos, avec un décalage de phase qui les fait partir de ce repos (reprise sans saut après le survol). Sinusoïdes (alternate + courbe en S), sans arrêt entre deux étapes.
+ * Se stabilise au survol (voir ui/useLeaderFloat.ts).
+ */
+.zone-leader .card-slot:not(.float-still) {
+  will-change: translate, rotate, scale;
+  animation:
+    leader-bob 3.1s cubic-bezier(0.37, 0, 0.63, 1) -1.55s infinite alternate,
+    leader-sway 4.7s cubic-bezier(0.37, 0, 0.63, 1) -2.35s infinite alternate,
+    leader-breathe 6.3s cubic-bezier(0.37, 0, 0.63, 1) -3.15s infinite alternate;
+}
+@keyframes leader-bob {
+  from { translate: 0 4px; }
+  to { translate: 0 -4px; }
+}
+@keyframes leader-sway {
+  from { rotate: -1.1deg; }
+  to { rotate: 1.1deg; }
+}
+@keyframes leader-breathe {
+  from { scale: 0.99; }
+  to { scale: 1.01; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zone-leader .card-slot:not(.float-still) { animation: none; will-change: auto; }
+}
+
+
+/* Fin de combat (voir ui/useCombatFx.ts) : entaille sur la carte touchée, bouclier sur celle qui défend. */
+.fx-hit,
+.fx-shield {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+}
+.fx-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.85), rgba(255, 50, 40, 0.55) 55%, transparent 80%);
+  animation: fx-flash 0.5s ease-out both;
+}
+.fx-gash {
+  position: absolute;
+  left: -14%;
+  top: 46%;
+  width: 128%;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #fff 14%, #fff 86%, transparent);
+  box-shadow: 0 0 12px 4px rgba(255, 60, 40, 0.95), 0 0 26px 8px rgba(255, 60, 40, 0.5);
+  transform: rotate(-38deg) scaleX(0);
+  transform-origin: 0 50%;
+  animation: fx-gash 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.fx-gash.second {
+  top: 62%;
+  left: -6%;
+  width: 96%;
+  height: 3px;
+  opacity: 0.8;
+  animation-delay: 0.07s;
+}
+.fx-hit i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffd9a0;
+  box-shadow: 0 0 6px 2px rgba(255, 140, 60, 0.9);
+  animation: fx-spark 0.55s ease-out both;
+}
+.fx-shield {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fx-shield svg {
+  width: 62%;
+  filter: drop-shadow(0 4px 10px rgba(20, 90, 200, 0.7));
+  animation: fx-shield 1.25s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.fx-ring {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid rgba(155, 231, 255, 0.9);
+  animation: fx-ring 0.7s ease-out both;
+}
+@keyframes fx-flash {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes fx-gash {
+  0% { transform: rotate(-38deg) scaleX(0); opacity: 1; }
+  30% { transform: rotate(-38deg) scaleX(1); opacity: 1; }
+  100% { transform: rotate(-38deg) scaleX(1); opacity: 0; }
+}
+@keyframes fx-spark {
+  0% { transform: translate(-50%, -50%) rotate(var(--a)) translateX(0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(var(--a)) translateX(var(--d)) scale(0.2); opacity: 0; }
+}
+@keyframes fx-shield {
+  0% { transform: scale(0.25); opacity: 0; }
+  22% { transform: scale(1.18); opacity: 1; }
+  34% { transform: scale(0.96); }
+  44% { transform: scale(1); }
+  76% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.06); opacity: 0; }
+}
+@keyframes fx-ring {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-hit,
+  .fx-shield { display: none; }
+}
+
+/* Écran de secours (ui/ErrorBoundary.tsx). */
+.crash-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 24px; overflow: auto; text-align: center; background: #080c22; color: #fff; }
+.crash-screen :is(h1, p) { margin: 0; }
+.crash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.crash-screen pre { max-width: min(640px, 100%); margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; opacity: 0.6; }

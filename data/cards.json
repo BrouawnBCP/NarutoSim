@@ -1,0 +1,541 @@
+{
+  "version": 1,
+  "updated": "2026-12-19",
+  "supportTimings": {
+    "yourMain": "During Your Main",
+    "opponentAttack": "During Your Opponent's Attack",
+    "supportActivated": "Support Activated",
+    "quick": "Quick"
+  },
+  "cards": [
+    {
+      "id": "N-001",
+      "name": "Naruto Uzumaki",
+      "type": "Leader",
+      "color": "red",
+      "rarity": "L",
+      "dmg": 1,
+      "pow": 3,
+      "life": 15,
+      "traits": [
+        "Wind",
+        "Jinchuriki",
+        "Hidden Leaf Village",
+        "Team 7"
+      ],
+      "deck": "demo-naruto",
+      "text": [
+        "[Activate: Main] Flip 1 of your CHAKRA face-down and choose 1 Character: The chosen card gets +3 power during this turn.",
+        "[Recovery] If it is your second turn or later, rest this card and flip all of your CHAKRA face-up."
+      ],
+      "notes": "Recovery : « your second turn » ou « the second turn » selon les transcriptions."
+    },
+    {
+      "id": "N-002",
+      "name": "Choji Akimichi",
+      "type": "Character",
+      "color": "red",
+      "rarity": "R",
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 7,
+      "hp": 3,
+      "traits": [
+        "Taijutsu",
+        "Hidden Leaf Village",
+        "Team 10"
+      ],
+      "deck": "demo-naruto",
+      "support": {
+        "name": "Expansion Jutsu",
+        "timing": "quick",
+        "text": "Choose 1 Character: Summon this card, and the chosen card's power is doubled during this turn."
+      }
+    },
+    {
+      "id": "N-003",
+      "name": "Naruto Uzumaki",
+      "type": "EX Character",
+      "color": "red",
+      "rarity": "SR",
+      "dmg": 3,
+      "pow": 11,
+      "hp": 10,
+      "traits": [
+        "Wind",
+        "Jinchuriki",
+        "Hidden Leaf Village",
+        "Team 7"
+      ],
+      "deck": "demo-naruto",
+      "summonRequirements": "Place 1 of your Characters and 1 of your Characters with 10 or more power in your trash.",
+      "text": [
+        "Cannot be summoned normally.",
+        "[Rush]",
+        "[On Summon] Summon up to 1 [Naruto Uzumaki] from your deck or trash with its effects negated."
+      ],
+      "notes": "Condition : exburst parle de 2 Personnages de 10+ POW, les autres sources d'1 Personnage + 1 de 10+ POW."
+    },
+    {
+      "id": "N-004",
+      "name": "Naruto Uzumaki",
+      "type": "Character",
+      "color": "red",
+      "rarity": "R",
+      "supportCost": 2,
+      "dmg": 1,
+      "pow": 5,
+      "hp": 4,
+      "traits": [
+        "Special",
+        "Jinchuriki",
+        "Hidden Leaf Village",
+        "Team 7"
+      ],
+      "deck": "demo-naruto",
+      "support": {
+        "name": "Rasengan",
+        "timing": "yourMain",
+        "text": "K.O. all Characters."
+      }
+    },
+    {
+      "id": "N-005",
+      "name": "Gamabunta",
+      "type": "EX Character",
+      "color": "red",
+      "rarity": "C",
+      "dmg": 2,
+      "pow": 10,
+      "hp": 8,
+      "traits": [
+        "Water",
+        "Toad",
+        "Mount Myoboku"
+      ],
+      "deck": "demo-naruto",
+      "summonRequirements": "Place 1 of your Characters with 10 or more power in your trash.",
+      "text": [
+        "Cannot be summoned normally.",
+        "[On Summon] Summon 1 non-EX [Naruto Uzumaki], [Jiraiya], or [Minato Namikaze] Character from your trash."
+      ]
+    },
+    {
+      "id": "N-006",
+      "name": "Jiraiya",
+      "type": "Character",
+      "color": "red",
+      "rarity": "SR",
+      "supportCost": 2,
+      "dmg": 1,
+      "pow": 7,
+      "hp": 4,
+      "traits": [
+        "Fire",
+        "The Legendary Sannin",
+        "Hidden Leaf Village"
+      ],
+      "deck": "demo-naruto",
+      "support": {
+        "name": "Fire Style: Toad Flame Bombs",
+        "timing": "opponentAttack",
+        "text": "Choose up to 2 rested Characters: K.O. the chosen cards."
+      }
+    },
+    {
+      "id": "N-007",
+      "name": "Minato Namikaze",
+      "type": "Character",
+      "color": "red",
+      "rarity": "SR",
+      "supportCost": null,
+      "dmg": 2,
+      "pow": 8,
+      "hp": 8,
+      "traits": [
+        "Wind",
+        "Lightning",
+        "The Five Kage",
+        "Hidden Leaf Village"
+      ],
+      "deck": "demo-naruto",
+      "text": [
+        "[Your Turn] If this Character has 10 or more power, this Character gains [Rush]."
+      ]
+    },
+    {
+      "id": "N-008",
+      "name": "Shikamaru Nara",
+      "type": "Character",
+      "color": "red",
+      "rarity": "C",
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 6,
+      "hp": 4,
+      "traits": [
+        "Special",
+        "Hidden Leaf Village",
+        "Team 10"
+      ],
+      "deck": "demo-naruto",
+      "support": {
+        "name": "Shadow Possession Jutsu",
+        "timing": "opponentAttack",
+        "text": "Summon this card and interrupt that attack."
+      }
+    },
+    {
+      "id": "N-009",
+      "name": "Kakashi Hatake",
+      "type": "Character",
+      "color": "red",
+      "rarity": "R",
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 7,
+      "hp": 4,
+      "traits": [
+        "Lightning",
+        "Hidden Leaf Village",
+        "Team 7"
+      ],
+      "deck": "demo-naruto",
+      "support": {
+        "name": "Lightning Blade",
+        "timing": "supportActivated",
+        "text": "Negate that card. Then, reduce your life by 2."
+      }
+    },
+    {
+      "id": "N-011",
+      "name": "Ino Yamanaka",
+      "type": "Character",
+      "color": "red",
+      "rarity": "C",
+      "supportCost": null,
+      "dmg": 2,
+      "pow": 5,
+      "hp": 8,
+      "traits": [
+        "Special",
+        "Hidden Leaf Village",
+        "Team 10"
+      ],
+      "deck": "demo-naruto",
+      "text": [
+        "[Activate: Main] [Once Per Turn] If you have [Shikamaru Nara] and [Choji Akimichi] on your field, this Character, [Shikamaru Nara] and [Choji Akimichi] gain [Rush] and +5 power/+1 damage during this turn."
+      ],
+      "notes": "Stats : 2/5/8 sur l'image du site officiel, 2/7/7 sur exburst.dev."
+    },
+    {
+      "id": "N-018",
+      "name": "Hinata Hyuga",
+      "type": "Character",
+      "color": "red",
+      "rarity": null,
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 5,
+      "hp": 5,
+      "traits": [
+        "Hyuga Clan",
+        "Hidden Leaf Village",
+        "Team 8"
+      ],
+      "deck": "demo-naruto",
+      "support": {
+        "name": "8-Trigram Air Palm",
+        "timing": "opponentAttack",
+        "text": "Choose 1 non-EX Character: K.O. the chosen card."
+      },
+      "notes": "Numéro : certains sites inversent Hinata (N-018) et Karin (N-010)."
+    },
+    {
+      "id": "N-012",
+      "name": "Sasuke Uchiha",
+      "type": "Leader",
+      "color": "blue",
+      "rarity": "L",
+      "dmg": 1,
+      "pow": 3,
+      "life": 15,
+      "traits": [
+        "Fire",
+        "Lightning",
+        "Uchiha Clan",
+        "The Taka"
+      ],
+      "deck": "demo-sasuke",
+      "text": [
+        "[Activate: Main] [Once Per Turn] Draw 1 card and place 1 card from your hand on the top of your deck.",
+        "[Recovery] If it is your second turn or later, rest this card and flip all of your CHAKRA face-up."
+      ]
+    },
+    {
+      "id": "N-010",
+      "name": "Karin",
+      "type": "Character",
+      "color": "blue",
+      "rarity": null,
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 4,
+      "hp": 6,
+      "traits": [
+        "Special",
+        "The Taka"
+      ],
+      "deck": "demo-sasuke",
+      "support": {
+        "name": "Hurry up and bite me!",
+        "timing": "opponentAttack",
+        "text": "Summon this card and you gain 2 Life."
+      }
+    },
+    {
+      "id": "N-013",
+      "name": "Itachi Uchiha",
+      "type": "Character",
+      "color": "blue",
+      "rarity": "SR",
+      "supportCost": null,
+      "dmg": 2,
+      "pow": 8,
+      "hp": 8,
+      "traits": [
+        "Fire",
+        "Illusion",
+        "Uchiha Clan",
+        "Akatsuki"
+      ],
+      "deck": "demo-sasuke",
+      "text": [
+        "[On Summon] Choose 1 Leader or Character: Reveal the top card of your deck, and if the revealed card has the {Uchiha Clan} type, the chosen card cannot attack during your opponent's next turn."
+      ]
+    },
+    {
+      "id": "N-014",
+      "name": "Sasuke Uchiha",
+      "type": "EX Character",
+      "color": "blue",
+      "rarity": "SR",
+      "dmg": 3,
+      "pow": 10,
+      "hp": 11,
+      "traits": [
+        "Fire",
+        "Lightning",
+        "Uchiha Clan",
+        "The Taka"
+      ],
+      "deck": "demo-sasuke",
+      "summonRequirements": "Place 1 of your Characters and 1 of your {The Taka} type Characters in your trash.",
+      "text": [
+        "Cannot be summoned normally.",
+        "[Rush]",
+        "[On Summon] Choose 1 Character: K.O. the chosen card."
+      ]
+    },
+    {
+      "id": "N-015",
+      "name": "Sasuke Uchiha",
+      "type": "Character",
+      "color": "blue",
+      "rarity": "R",
+      "supportCost": 2,
+      "dmg": 1,
+      "pow": 4,
+      "hp": 5,
+      "traits": [
+        "Lightning",
+        "Uchiha Clan"
+      ],
+      "deck": "demo-sasuke",
+      "support": {
+        "name": "Chidori: One Thousand Birds",
+        "timing": "yourMain",
+        "text": "K.O. all Characters."
+      }
+    },
+    {
+      "id": "N-016",
+      "name": "Shisui Uchiha",
+      "type": "Character",
+      "color": "blue",
+      "rarity": "R",
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 5,
+      "hp": 6,
+      "traits": [
+        "Illusion",
+        "Uchiha Clan",
+        "Hidden Leaf Village"
+      ],
+      "deck": "demo-sasuke",
+      "support": {
+        "name": "Koto Amatsukami",
+        "timing": "supportActivated",
+        "text": "Negate that card. Then, from this turn until the end of your next turn's End Phase, you cannot turn your CHAKRA face-up."
+      }
+    },
+    {
+      "id": "N-017",
+      "name": "Orochimaru",
+      "type": "Character",
+      "color": "blue",
+      "rarity": "SR",
+      "supportCost": 2,
+      "dmg": 1,
+      "pow": 4,
+      "hp": 7,
+      "traits": [
+        "Special",
+        "The Legendary Sannin",
+        "Hidden Sound Village"
+      ],
+      "deck": "demo-sasuke",
+      "support": {
+        "name": "Striking Shadow Snake",
+        "timing": "opponentAttack",
+        "text": "Choose up to 2 rested Characters: K.O. the chosen cards."
+      }
+    },
+    {
+      "id": "N-019",
+      "name": "Jugo",
+      "type": "Character",
+      "color": "blue",
+      "rarity": "C",
+      "supportCost": null,
+      "dmg": 2,
+      "pow": 9,
+      "hp": 7,
+      "traits": [
+        "Special",
+        "The Taka"
+      ],
+      "deck": "demo-sasuke",
+      "text": [
+        "[When Attacking] Reveal the top card of your deck, and if the revealed card is [Sasuke Uchiha], or {The Taka} type card other than an EX Character, summon that card."
+      ]
+    },
+    {
+      "id": "N-020",
+      "name": "Sakura Haruno",
+      "type": "Character",
+      "color": "blue",
+      "rarity": "R",
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 6,
+      "hp": 4,
+      "traits": [
+        "Taijutsu",
+        "Hidden Leaf Village",
+        "Team 7"
+      ],
+      "deck": "demo-sasuke",
+      "support": {
+        "name": "Cha!",
+        "timing": "opponentAttack",
+        "text": "Choose 1 Character: Return the chosen card to the owner's hand."
+      },
+      "notes": "Couleur et DMG incertains selon les sources (bleu/rouge, DMG 1 ou 2). Placée dans le deck Sasuke par les listes."
+    },
+    {
+      "id": "N-021",
+      "name": "Suigetsu Hozuki",
+      "type": "Character",
+      "color": "blue",
+      "rarity": "C",
+      "supportCost": 1,
+      "dmg": 1,
+      "pow": 5,
+      "hp": 5,
+      "traits": [
+        "Water",
+        "The Taka"
+      ],
+      "deck": "demo-sasuke",
+      "support": {
+        "name": "Water Transformation Jutsu",
+        "timing": "quick",
+        "text": "Choose 1 Character: Summon this card, and the chosen card will not be affected by your opponent's Support effects during this turn."
+      }
+    },
+    {
+      "id": "N-022",
+      "name": "Manda",
+      "type": "EX Character",
+      "color": "blue",
+      "rarity": "R",
+      "dmg": 2,
+      "pow": 8,
+      "hp": 10,
+      "traits": [
+        "Special",
+        "Snake"
+      ],
+      "deck": "demo-sasuke",
+      "summonRequirements": "Place 1 of your Characters in your trash.",
+      "text": [
+        "Cannot be summoned normally.",
+        "[On Summon] Reveal the top card of your deck, and if the revealed card is a non-EX Character, summon that card."
+      ]
+    },
+    {
+      "id": "C-001",
+      "name": "Chakra Card",
+      "type": "Chakra",
+      "text": [
+        "When using Chakra, turn this card face-down."
+      ]
+    },
+    {
+      "id": "S-001",
+      "name": "Summon Card",
+      "type": "Summon",
+      "text": [
+        "You may rest this card to summon a Character card."
+      ]
+    }
+  ],
+  "decks": [
+    {
+      "id": "demo-naruto",
+      "name": "Deck de démo Naruto (rouge)",
+      "leader": "N-001",
+      "cards": {
+        "N-002": 3,
+        "N-003": 3,
+        "N-004": 3,
+        "N-005": 3,
+        "N-006": 3,
+        "N-007": 3,
+        "N-008": 3,
+        "N-009": 3,
+        "N-011": 3,
+        "N-018": 3
+      }
+    },
+    {
+      "id": "demo-sasuke",
+      "name": "Deck de démo Sasuke (bleu)",
+      "leader": "N-012",
+      "cards": {
+        "N-010": 3,
+        "N-013": 3,
+        "N-014": 3,
+        "N-015": 3,
+        "N-016": 3,
+        "N-017": 3,
+        "N-019": 3,
+        "N-020": 3,
+        "N-021": 3,
+        "N-022": 3
+      }
+    }
+  ]
+}
