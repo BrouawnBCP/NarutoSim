@@ -3,12 +3,15 @@
 
 import { useState } from 'react';
 import type { Session } from '../../game/history';
+import { useImagesCartes } from './images';
 import { Accueil, Bientot, MODES, type Mode } from './Accueil';
 import { nouvellePartie, Table } from './Table';
 
 type Ecran = { type: 'accueil' } | { type: 'bientot'; mode: Mode } | { type: 'table' };
 
 export function CrepusculeApp() {
+  // Les images des cartes en ligne arrivent après le premier affichage : tout est redessiné.
+  useImagesCartes();
   const [ecran, setEcran] = useState<Ecran>({ type: 'accueil' });
   const [index, setIndex] = useState(0);
   const [session, setSessionBrute] = useState<Session | null>(null);
