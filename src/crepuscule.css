@@ -1,0 +1,233 @@
+/* Direction « Crépuscule » (docs/maquettes/crepuscule-*.dc.html).
+   Police unique : Potta One (OFL, @fontsource/potta-one). Les écrans sont des scènes de 1280 × 720
+   mises à l'échelle (ui/crepuscule/Scene.tsx) ; presque tout le style est écrit en ligne, comme dans
+   les maquettes, pour rester identique au pixel près. Ce fichier ne garde que le cadre et les états
+   (survol, menu). */
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #2a2140;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: 'Potta One', sans-serif;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font-family: 'Potta One', sans-serif;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: #ffe9a8;
+}
+
+a:hover {
+  color: #fff;
+}
+
+/* Fenêtre : bandes de fond autour de la scène. */
+.crep-fenetre {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.crep-scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: 50% 50%;
+}
+
+.crep-ecran {
+  width: 1280px;
+  height: 720px;
+  position: relative;
+  overflow: hidden;
+  font-family: 'Potta One', sans-serif;
+  color: #fff;
+}
+
+/* Accueil : flèches ↑ ↓. */
+.crep-nav {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+}
+
+.crep-nav:hover svg {
+  transform: scale(1.15);
+}
+
+.crep-aide {
+  cursor: pointer;
+}
+
+.crep-aide:hover {
+  color: #fff4c4;
+}
+
+.crep-lien {
+  cursor: pointer;
+}
+
+.crep-lien:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+/* Table : cartes déplaçables. */
+.crep-tuile {
+  cursor: grab;
+  touch-action: none;
+}
+
+.crep-tuile:active {
+  cursor: grabbing;
+}
+
+/* Main en éventail : l'angle vient de --rot ; la carte survolée se lève. */
+.crep-main-carte {
+  transform: rotate(var(--rot, 0deg));
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.crep-main-carte:hover {
+  transform: translateY(-14px) rotate(var(--rot, 0deg));
+  z-index: 5;
+}
+
+.crep-phase {
+  cursor: pointer;
+}
+
+.crep-phase:hover {
+  outline: 2px solid rgba(255, 244, 222, 0.45);
+}
+
+.crep-vie {
+  cursor: pointer;
+}
+
+.crep-riposte:not(:disabled):hover {
+  background: #3a2236 !important;
+}
+
+.crep-defile {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 244, 222, 0.35) transparent;
+}
+
+/* Menu du clic droit. */
+.crep-menu {
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: #140e16;
+  border: 2px solid rgba(255, 244, 222, 0.3);
+  box-shadow: 0 10px 24px rgba(10, 5, 15, 0.6);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+}
+
+.crep-menu-titre {
+  font-size: 11px;
+  color: #fff4c4;
+  padding: 4px 8px 6px;
+}
+
+.crep-menu-item {
+  text-align: left;
+  font-size: 12px;
+  height: 27px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #fff;
+}
+
+.crep-menu-item:hover {
+  background: #3a2236;
+}
+
+.crep-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 244, 222, 0.2);
+}
+
+/* Moins d'animations demandées : plus de transitions (les glissements et retournements de
+   ui/crepuscule/animations.ts sont coupés de leur côté). */
+@media (prefers-reduced-motion: reduce) {
+  .crep-ecran *,
+  .crep-ecran *::before,
+  .crep-ecran *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Écran de secours (ui/ErrorBoundary.tsx). */
+.crash-screen {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 32px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #2a2140 0%, #4a3a62 40%, #7a5a78 75%, #9c7078 100%);
+  color: #fff;
+  user-select: text;
+}
+
+.crash-screen h1 {
+  font-weight: 400;
+  color: #fff4c4;
+}
+
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.crash-actions button {
+  font-size: 14px;
+  padding: 6px 14px;
+  border-radius: 9px;
+  border: 2px solid #fff4de;
+  background: transparent;
+  color: #fff;
+}
+
+.crash-actions button.primary {
+  border: 0;
+  background: linear-gradient(100deg, #e2471c, #f7a21b);
+  color: #1b1320;
+}
+
+.crash-screen pre {
+  white-space: pre-wrap;
+  font-family: 'Potta One', sans-serif;
+  font-size: 12px;
+  color: #ffd9a0;
+}

@@ -9,3 +9,6 @@ reports/
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Images de cartes locales (droits Bandai) : jamais dans le dépôt public
+public/cartes/

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Crépuscule — Table de jeu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Potta+One&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ffe9a8}a:hover{color:#fff}
+button{font-family:'Potta One',sans-serif;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1280px;height:720px;position:relative;overflow:hidden;font-family:'Potta One',sans-serif;color:#fff;background:linear-gradient(180deg,#2a2140 0%,#4a3a62 40%,#7a5a78 75%,#9c7078 100%)">
+
+<svg aria-hidden="true" width="1280" height="720" viewBox="0 0 1280 720" style="position:absolute;inset:0">
+<circle cx="640" cy="360" r="190" fill="#f6b46a" opacity="0.28"/>
+<circle cx="640" cy="360" r="190" fill="none" stroke="#140e16" stroke-width="9" stroke-dasharray="420 30 160 50 300 40" opacity="0.8"/>
+<circle cx="640" cy="360" r="150" fill="none" stroke="#fff4de" stroke-width="2" stroke-dasharray="4 10" opacity="0.35"/>
+<path d="M60 362 C 300 350, 500 356, 640 360 S 1000 366, 1220 356 L 1222 364 C 1000 374, 800 370, 640 366 S 300 362, 58 370 Z" fill="#140e16" opacity="0.55"/>
+<path d="M0 556 C 300 548, 900 552, 1280 548 L 1280 720 L 0 720 Z" fill="#140e16" opacity="0.35"/>
+<path d="M0 0 L 1280 0 L 1280 162 C 900 168, 300 164, 0 168 Z" fill="#140e16" opacity="0.35"/>
+</svg>
+
+<div style="position:absolute;left:0;top:0;width:1280px;height:34px;background:#140e16;display:flex;align-items:center;gap:16px;padding:0 18px;box-sizing:border-box">
+<div style="font-size:15px;color:#fff4c4">Tour 3 · Adversaire</div>
+<div style="display:flex;gap:6px;flex-grow:1;justify-content:center">
+<sc-for list="{{phases}}" as="ph" hint-placeholder-count="4">
+<div style="font-size:12px;padding:2px 12px;border-radius:12px;background:{{ph.bg}};color:{{ph.fg}}">{{ph.label}}</div>
+</sc-for>
+</div>
+<button style="font-size:12px;padding:3px 12px;border-radius:8px;border:2px solid #fff4de;background:transparent;color:#fff">Annuler</button>
+<button style="font-size:12px;padding:3px 12px;border-radius:8px;border:0;background:linear-gradient(100deg,#e2471c,#f7a21b);color:#1b1320">Fin du tour</button>
+</div>
+
+<sc-for list="{{backs}}" as="s" hint-placeholder-count="2">
+<div style="position:absolute;left:0;top:{{s.top}};width:1280px;display:flex;justify-content:center;gap:28px;align-items:flex-start">
+<sc-for list="{{s.groups}}" as="g" hint-placeholder-count="4">
+<div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+<div style="display:flex;gap:8px;align-items:center;height:104px">
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<div style="width:{{it.w}};height:{{it.h}};box-sizing:border-box;border-radius:7px;background:{{it.bg}};border:{{it.bd}};transform:{{it.tf}};box-shadow:{{it.sh}};color:{{it.fg}};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px">
+<div style="font-size:{{it.gs}};line-height:1">{{it.glyph}}</div>
+<div style="font-size:10px;line-height:1.1;text-align:center">{{it.txt}}</div>
+</div>
+</sc-for>
+</div>
+<div style="font-size:11px;color:#fff4c4">{{g.label}}</div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="2">
+<div style="position:absolute;left:387px;top:{{f.top}};display:flex;gap:14px">
+<sc-for list="{{f.chars}}" as="c" hint-placeholder-count="5">
+<div style="width:90px;height:126px;position:relative;display:flex;align-items:center;justify-content:center">
+<sc-if value="{{c.empty}}" hint-placeholder-val="{{false}}">
+<div style="width:86px;height:122px;border-radius:8px;border:2px dashed rgba(255,244,222,.3)"></div>
+</sc-if>
+<sc-if value="{{c.full}}" hint-placeholder-val="{{true}}">
+<div style="width:90px;height:126px;flex-shrink:0;box-sizing:border-box;border-radius:8px;background:#241a28;border:3px solid {{c.ring}};box-shadow:{{c.glow}};overflow:hidden;transform:{{c.tf}};display:flex;flex-direction:column">
+<div style="background:{{c.col}};font-size:10px;line-height:1.2;padding:3px 4px;height:28px;box-sizing:border-box">{{c.name}}</div>
+<div style="flex-grow:1;display:flex;align-items:center;justify-content:center;font-size:30px;color:{{c.col}}">{{c.mono}}</div>
+<div style="display:flex;justify-content:space-around;font-size:12px;padding:3px 0;background:#140e16"><span>{{c.dmg}}</span><span style="color:#f7c21b">{{c.pow}}</span><span style="color:#8fd18a">{{c.hp}}</span></div>
+</div>
+<sc-if value="{{c.hurt}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;right:-8px;top:-8px;width:32px;height:32px;border-radius:50%;background:#c8201c;border:2px solid #fff4de;display:flex;align-items:center;justify-content:center;font-size:13px">−{{c.damage}}</div>
+</sc-if>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+
+<div style="position:absolute;left:588px;top:312px;width:104px;height:104px;border-radius:50%;border:4px solid #fff4de;overflow:hidden;box-shadow:0 0 24px rgba(247,162,27,.55);display:flex;flex-direction:column">
+<div style="height:50px;background:#2f6fc0;display:flex;align-items:flex-end;justify-content:center;font-size:34px;line-height:1">12</div>
+<div style="height:2px;background:#fff4de"></div>
+<div style="flex-grow:1;background:linear-gradient(180deg,#e2471c,#f7a21b);display:flex;align-items:flex-start;justify-content:center;font-size:34px;line-height:1.1;color:#fff">14</div>
+</div>
+<div style="position:absolute;left:700px;top:322px;font-size:12px;color:#cfe0ff">Sasuke · Vie</div>
+<div style="position:absolute;left:700px;top:386px;font-size:12px;color:#ffd9a0">Naruto · Vie</div>
+
+<div style="position:absolute;left:24px;top:168px;width:330px;height:124px">
+<div style="position:absolute;left:0;top:0;font-size:11px;color:#cfe0ff">Main adverse · 5</div>
+<sc-for list="{{oppHand}}" as="o" hint-placeholder-count="5">
+<div style="position:absolute;left:{{o.x}};top:18px;width:70px;height:98px;box-sizing:border-box;border-radius:7px;background:#2a1d2e;border:3px solid #fff4de;transform:rotate({{o.rot}});box-shadow:0 6px 12px rgba(10,5,15,.5);display:flex;align-items:center;justify-content:center;font-size:24px;color:#4f8fe0">◎</div>
+</sc-for>
+</div>
+<div style="position:absolute;left:24px;top:316px;width:330px;height:226px;box-sizing:border-box;border-radius:14px;background:rgba(20,14,22,.72);border:2px solid rgba(255,244,222,.3);padding:12px;display:flex;gap:12px">
+<div style="width:140px;height:198px;flex-shrink:0;box-sizing:border-box;border-radius:10px;background:#241a28;border:3px solid #fff4de;overflow:hidden;display:flex;flex-direction:column">
+<div style="background:#d8452a;padding:6px 8px;font-size:15px;line-height:1.1">Jiraiya</div>
+<div style="font-size:10px;padding:3px 8px;color:#fff4c4">Feu · Sannin légendaire</div>
+<div style="flex-grow:1;display:flex;align-items:center;justify-content:center;font-size:50px;color:#d8452a">JI</div>
+<div style="display:flex;justify-content:space-around;font-size:15px;padding:6px 0;background:#140e16"><span>1</span><span style="color:#f7c21b">7</span><span style="color:#8fd18a">4</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;font-size:11px;line-height:1.35;min-width:0">
+<div style="color:#fff4c4">DMG · POW · HP</div>
+<div style="padding:7px;border-radius:8px;background:#3a2236;border:1px solid #f08a2c">
+<div style="display:flex;justify-content:space-between;color:#f7c21b"><span>Soutien</span><span>coût 2</span></div>
+<div style="font-size:12px;margin:3px 0">Bombes de flammes du crapaud</div>
+<div style="color:#fff4c4">Quand l'adversaire attaque</div>
+<div style="margin-top:3px">K.O. jusqu'à 2 Personnages inclinés.</div>
+</div>
+</div>
+</div>
+
+<div style="position:absolute;left:926px;top:166px;width:330px;height:248px;box-sizing:border-box;border-radius:14px;background:#140e16;border:3px solid #f28a1d;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 0 30px rgba(242,138,29,.35)">
+<div style="display:flex;align-items:baseline;gap:10px">
+<div style="font-size:26px;line-height:1;background:linear-gradient(100deg,#e2471c,#f7d21b);-webkit-background-clip:text;background-clip:text;color:transparent">Riposte !</div>
+<div style="font-size:11px;color:#fff4c4">Chakra dispo : 3</div>
+</div>
+<div style="font-size:11px;color:#fff">Sasuke Uchiha attaque ton Leader · DMG 1</div>
+<sc-for list="{{resp}}" as="r" hint-placeholder-count="3">
+<button style="display:flex;align-items:center;gap:8px;text-align:left;height:38px;padding:0 8px;border-radius:9px;border:2px solid {{r.edge}};background:#241a28;color:#fff">
+<span style="width:24px;height:24px;flex-shrink:0;border-radius:50%;background:#f28a1d;color:#140e16;display:flex;align-items:center;justify-content:center;font-size:13px">{{r.cost}}</span>
+<span style="font-size:12px;flex-grow:1">{{r.name}}</span><span style="font-size:10px;color:#fff4c4">{{r.eff}}</span>
+</button>
+</sc-for>
+<button style="margin-top:auto;height:30px;border-radius:9px;border:2px solid #fff4de;background:transparent;color:#fff;font-size:13px">Passer · Espace</button>
+</div>
+
+<div style="position:absolute;left:930px;top:420px;width:330px;height:140px">
+<div style="position:absolute;left:0;top:-2px;font-size:11px;color:#fff4c4">Ta main · 4</div>
+<sc-for list="{{hand}}" as="h" hint-placeholder-count="4">
+<div style="position:absolute;left:{{h.x}};top:16px;width:84px;height:118px;box-sizing:border-box;border-radius:8px;background:#241a28;border:3px solid #fff4de;transform:rotate({{h.rot}});box-shadow:0 8px 16px rgba(10,5,15,.5);overflow:hidden;display:flex;flex-direction:column">
+<div style="background:#d8452a;font-size:10px;padding:3px 5px;height:28px;box-sizing:border-box;line-height:1.2">{{h.name}}</div>
+<div style="flex-grow:1;display:flex;align-items:center;justify-content:center;font-size:26px;color:#d8452a">{{h.mono}}</div>
+<div style="display:flex;justify-content:space-around;font-size:11px;padding:3px 0;background:#140e16"><span>{{h.dmg}}</span><span style="color:#f7c21b">{{h.pow}}</span><span style="color:#8fd18a">{{h.hp}}</span></div>
+</div>
+</sc-for>
+</div>
+
+<div style="position:absolute;right:20px;bottom:10px;display:flex;gap:18px;font-size:12px;color:#fff4c4">
+<span>Clic : détail</span><span>Glisser : déplacer</span><span>Espace : passer</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = '#d8452a', B = '#2f6fc0', INK = '#140e16', CREAM = '#fff4de';
+    const card = (name, mono, col, dmg, pow, hp, o) => ({ full: true, empty: false, name, mono, col, dmg, pow, hp, damage: (o && o.damage) || 0, hurt: !!(o && o.damage), tf: o && o.rested ? 'rotate(90deg) scale(.8)' : 'none', ring: (o && o.ring) || CREAM, glow: (o && o.glow) || 'none' });
+    const none = { full: false, empty: true };
+    const base = { w: '62px', h: '86px', tf: 'none', sh: 'none', glyph: '', txt: '', gs: '22px', fg: CREAM };
+    const back = (ring) => ({ ...base, bg: '#2a1d2e', bd: '3px solid ' + CREAM, glyph: '◎', fg: ring, gs: '24px' });
+    const empty = { ...base, bg: 'transparent', bd: '2px dashed rgba(255,244,222,.3)' };
+    const chakraUp = { ...base, bg: '#fff4de', bd: '3px solid #f28a1d', glyph: '気', fg: '#e2471c', gs: '28px', sh: '0 0 12px rgba(79,212,232,.8)' };
+    const big = (o) => ({ ...base, w: '74px', h: '104px', ...o });
+    const supports = (n) => [0,1,2,3,4].map(i => i < n ? back('#f08a2c') : empty);
+    const chakra = (up) => [0,1,2,3,4].map(i => i < up ? chakraUp : back('#4fd4e8'));
+    const pile = (label, n) => big({ bg: '#2a1d2e', bd: '3px solid ' + CREAM, glyph: String(n), gs: '24px', txt: label });
+    const opp = [
+      { label: 'Défausse · Deck', items: [pile('défausse', 4), pile('deck', 21)] },
+      { label: 'Soutiens 4/5', items: supports(4) },
+      { label: 'Chakra 2/5', items: chakra(2) },
+      { label: 'Apparition · Leader', items: [big({ bg: '#2a1d2e', bd: '3px solid #f6c23a', glyph: '召', fg: '#f6c23a', tf: 'rotate(90deg) scale(.78)', txt: 'utilisée' }), big({ bg: B, bd: '3px solid ' + CREAM, glyph: 'SA', gs: '26px', txt: 'Sasuke · Leader' })] }
+    ];
+    const me = [
+      { label: 'Leader · Apparition', items: [big({ bg: R, bd: '3px solid #f7c21b', sh: '0 0 18px rgba(247,194,27,.8)', glyph: 'NA', gs: '26px', txt: 'Naruto · Leader' }), big({ bg: '#2a1d2e', bd: '3px solid #f6c23a', glyph: '召', fg: '#f6c23a', txt: 'prête' })] },
+      { label: 'Chakra 3/5', items: chakra(3) },
+      { label: 'Soutiens 3/5', items: supports(3) },
+      { label: 'Deck · Défausse', items: [pile('deck', 19), pile('défausse', 3)] }
+    ];
+    return {
+      phases: [['Refresh',0],['Pioche',0],['Principale',1],['Fin',0]].map(([label, on]) => ({ label, bg: on ? '#f28a1d' : 'transparent', fg: on ? INK : '#fff' })),
+      backs: [{ top: '40px', groups: opp }, { top: '566px', groups: me }],
+      fields: [
+        { top: '178px', chars: [card('Sasuke Uchiha','SA',B,1,4,5,{ rested: true, ring: '#f7c21b', glow: '0 0 16px rgba(247,162,27,.9)' }), card('Karin','KA',B,1,4,6), card('Orochimaru','OR',B,1,4,7,{ damage: 3 }), none, none] },
+        { top: '416px', chars: [card('Naruto Uzumaki','NA',R,1,5,4), card('Jiraiya','JI',R,1,7,4,{ damage: 2 }), card('Kakashi Hatake','KA',R,1,7,4), card('Choji Akimichi','CH',R,1,7,3), none] }
+      ],
+      hand: [['Hinata Hyuga','HI',1,5,5],['Shikamaru Nara','SH',1,6,4],['Minato Namikaze','MI',2,8,8],['Ino Yamanaka','IN',2,5,8]].map(([name, mono, dmg, pow, hp], i) => ({ name, mono, dmg, pow, hp, x: (14 + i * 74) + 'px', rot: ['-7deg','-2deg','2deg','7deg'][i] })),
+      oppHand: [0,1,2,3,4].map(i => ({ x: (10 + i * 56) + 'px', rot: ['6deg','3deg','0deg','-3deg','-6deg'][i] })),
+      resp: [
+        { cost: 1, name: 'Ombre liante', eff: "stoppe l'attaque", edge: '#f7c21b' },
+        { cost: 1, name: 'Paume du vide', eff: 'K.O. 1 non-EX', edge: 'rgba(255,244,222,.35)' },
+        { cost: 2, name: 'Bombes de flammes', eff: 'K.O. 2 inclinés', edge: 'rgba(255,244,222,.35)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

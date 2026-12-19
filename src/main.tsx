@@ -1,27 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
-import { installImageFallback } from './cards/cardData';
+// Police unique de l'interface « Crépuscule » : Potta One (licence OFL), servie avec le site.
+import '@fontsource/potta-one';
 import { isAllowedHost, OFFICIAL_URL } from './domainLock';
-import { startTranslation } from './i18n';
-import './assets/polices/polices.css';
-import './styles.css';
-import './horizon.css';
-import './horizon-site.css';
-import './builder.css';
-import './mobile.css';
-import { RotatePrompt } from './ui/RotatePrompt';
-import { lockPageScroll, watchNotchSide } from './ui/device';
-import './ui/siteBackground';
+import './crepuscule.css';
+import { NarutoApp } from './ui/crepuscule/NarutoApp';
+import { lockPageScroll } from './ui/device';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 
-// Une illustration alternative introuvable (image pas encore publiée) affiche l'illustration de base.
-installImageFallback();
-// Téléphone : page immobile sous le doigt, et côté de l'encoche.
+// L'ancienne interface d'OPSimu (App.tsx et ses feuilles de style) n'est plus montée : la nouvelle
+// interface « Crépuscule » (src/ui/crepuscule/) la remplace écran par écran. Voir docs/ORGANISATION.md.
+
+// Téléphone : page immobile sous le doigt.
 lockPageScroll();
-watchNotchSide();
-// Affiche la page dans la langue choisie (traduction visuelle seulement).
-startTranslation();
 
 // Le serveur de développement reste utilisable depuis n'importe quelle adresse (réseau local).
 const allowed = !import.meta.env.PROD || isAllowedHost(window.location.hostname);
@@ -29,14 +20,11 @@ const allowed = !import.meta.env.PROD || isAllowedHost(window.location.hostname)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {allowed ? (
-      <>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-        <RotatePrompt />
-      </>
+      <ErrorBoundary>
+        <NarutoApp />
+      </ErrorBoundary>
     ) : (
-      <p style={{ padding: '2rem', textAlign: 'center' }}>
+      <p style={{ padding: '2rem', textAlign: 'center', color: '#fff' }}>
         Cette copie n'est pas autorisée. Le site officiel : <a href={OFFICIAL_URL}>{OFFICIAL_URL}</a>
       </p>
     )}

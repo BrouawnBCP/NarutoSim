@@ -85,8 +85,8 @@ Ouvrir une nouvelle discussion dans l'application Claude de bureau, ajouter le d
 | Chantier | État | Dernière mise à jour |
 | --- | --- | --- |
 | Coordination | Dossier de recherche, `docs/REGLES.md`, `data/cards.json`, base copiée d'OPSimu, dépôt GitHub | 19/12/2026 |
-| A. Moteur | Pas commencé | |
-| B. Design | Pas commencé | |
+| A. Moteur | Nouveau moteur Naruto dans `src/game` (types, actions, reducer, catalog, history) et `src/rules` (`RULES`, `checkAction`) : bac à sable complet, avant-partie dés + mulligan du second joueur, amorce du mode assisté (Refresh/Draw, Apparition, Support Area, [Recovery], Vie, K.O. aux HP, deck vide). 19 tests (`npm test`). Ancien moteur One Piece déplacé dans `src/legacy-op/` (l'interface l'utilise encore). Reste : brancher l'interface, combat, chaîne de Soutiens, EX, effets | 19/12/2026 |
+| B. Design | **Interface Crépuscule intégrée** (19/12). Maquettes : https://claude.ai/artifact/TU95SPnkdchoAoTwhwhADp et `docs/maquettes/`. Code : `src/ui/crepuscule/` (`Scene` 1280×720 mise à l'échelle + bandes de fond, `Accueil` + écrans « bientôt », `Table`, `cartes.ts`, `CrepusculeApp`, `NarutoApp` = alias monté par `main.tsx`) et `src/crepuscule.css` ; police unique Potta One (`@fontsource/potta-one`) ; icônes originales `public/icons/`. Seul **Libre** lance une partie (demo-naruto contre demo-sasuke, nouveau moteur, Annuler + Ctrl+Z) : avant-partie (dés, premier joueur, mulligan), glisser-déposer entre zones (sur une carte adverse = attaque), clic = détail, double-clic = incliner (Chakra / Soutiens : retourner ; deck : piocher), clic droit = menus (dégâts ±, POW ±, Vie ±, Recovery, vers main / défausse / exclusion / deck), Piocher / Mélanger, pastilles de phase cliquables, visionneuse deck / défausse / exclusion, panneau « Riposte ! ». Vérifié sur une copie : tsc 0 erreur, `npm test` 19/19, build, captures. ⚠ **Deux sessions B ont tourné en même temps** : la seconde a écrasé `Accueil.tsx`, `Scene.tsx`, `Table.tsx` et `crepuscule.css` de la première (non commités) ; `Cartes.tsx` de la première reste dans le dossier, inutilisé. Textes des cartes en anglais, tels que dans les données (pas de traduction inventée). **Session du 19/12 (suite)** : animations (`ui/crepuscule/animations.ts` : glissement FLIP entre zones, pioche deck → main, départ vers deck / défausse, retournement 3D Chakra et cartes, inclinaison progressive, coupées si `prefers-reduced-motion`) ; images locales facultatives `public/cartes/<id>.png|jpg|webp`, `chakra.png`, `dos.png` (`images.ts`, `Visuels.tsx`, plugin `virtual:cartes-locales` dans `vite.config.ts`, dossier ignoré par git) ; mulligan affiché en cartes. Reste : autres modes, appui long iPhone | 19/12/2026 |
 | C. Données | `data/cards.json` prêt, code pas commencé | 19/12/2026 |
 | D. Réseau | Pas commencé | |
 | E. IA | En attente de A | |
@@ -96,3 +96,40 @@ Ouvrir une nouvelle discussion dans l'application Claude de bureau, ajouter le d
 
 _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'une classe pour une carte
 épuisée », etc. Le chantier visé raye la ligne quand c'est fait.)_
+
+- [A → tous] Le moteur One Piece a été déplacé tel quel dans `src/legacy-op/game/` et `src/legacy-op/rules/`.
+  Pour que l'app compile, seuls les chemins d'import ont été changés (`../game/types` → `../legacy-op/game/types`, etc.)
+  dans App.tsx, `src/ui/*`, `src/ai/*`, `src/net/*`, `src/tutorial/*` et `scripts/coverage.mjs`. Aucune autre ligne touchée.
+  Chaque chantier migre ses fichiers vers le nouveau moteur (`src/game/*`, `src/rules/*`) ; `src/legacy-op/` sera supprimé
+  quand plus personne ne l'importe. `clone.ts`, `random.ts`, `emotes.ts` restent dans `src/game/` (communs).
+- [A → B + App] Brancher la table sur le nouveau moteur pour jouer le bac à sable à la main : `createInitialState`,
+  `applyAction` (src/game/reducer.ts), session + Annuler (`createSession`, `dispatch`, `undo` dans src/game/history.ts,
+  à la place de `historyRef` dans App.tsx), zones `ZONE_IDS` (leader, deck, hand, characters, support, chakra, summon,
+  trash, exclusion), Vie `players[p].life / lifeMax`, dégâts `cards[uid].damage`, `currentPower` / `remainingHp`.
+  Gestes à proposer : `moveCard`, `setRested`, `flip`, `flipChakra`, `changeLife`, `setDamage`, `setPowerModifier`,
+  `readyAll`, `normalSummon`, `setSupport`, `recovery`, `draw`, `mill`, `shuffle`, `endTurn`. Avant-partie :
+  `lockDeck` (avec `demoLockedDeck('demo-naruto' | 'demo-sasuke', seed)`), `rollDice`, `chooseFirst`, `mulligan`
+  (`mayMulligan(state, p)` dit qui peut). Refus du mode assisté : entrée de journal qui commence par « ⚠ ».
+- [A → utilisateur] Fichiers vides à supprimer à la main (la session planifiée n'avait pas le droit d'effacer) :
+  `src/game/replay.ts`, `src/game/optcgsim.ts`, `src/game/standings.ts`, `src/rules/autoResolve.ts`, `src/rules/cardRules.ts`,
+  `src/rules/conditions.ts`, `src/rules/passives.ts`, `src/rules/stepChoices.ts` (leur contenu est dans `src/legacy-op/`).
+  Vérification faite sur une copie du projet (pas de shell sur l'ordinateur) : `npx tsc --noEmit -p .` ne signale que les
+  17 erreurs d'images manquantes déjà présentes (GuideSprite, guideMotion, TutorialGuide : chantier B), `npm test` 19/19.
+  À relancer sur l'ordinateur après `npm install`, puis commit `[moteur]` (aucun commit n'a été fait).
+- [B → tous] **`src/main.tsx` monte `src/ui/crepuscule/NarutoApp.tsx`** (alias de `CrepusculeApp.tsx`) : l'ancien `App.tsx` d'OPSimu et ses
+  feuilles de style (`styles.css`, `horizon*.css`, `builder.css`, `mobile.css`, `assets/polices/`) ne sont plus chargés, mais restent dans le dépôt.
+  Pour brancher un mode (Duel → D, Dojo → E, Decks → C, Leçon → F), ajouter son écran dans `CrepusculeApp.tsx` (`choisir`), dans une `Scene`
+  (1280×720), avec les composants d'`Accueil.tsx` (BandeauEncre, GrandMot, BandeauBas, AideClavier). Police : Potta One seulement.
+- [B → A] La table Libre enchaîne elle-même l'attaque en bac à sable (incliner l'attaquant, panneau « Riposte ! » si le défenseur a un Soutien
+  `opponentAttack` / `quick` payable en Support Area, puis `changeLife` ou `setDamage`). Quand le moteur aura `declareAttack` / `state.battle`
+  et la chaîne, `Table.tsx` (`declarer`, `ripostes`, `passer`) lira `state.battle` à la place de son état local.
+- [B → C] Les noms, types, Soutiens, moments et textes des cartes sont affichés **tels que dans `data/cards.json` (anglais)** : aucune
+  traduction maison (demande de l'utilisateur, 19/12). Une version française ne sera ajoutée qu'à partir d'un texte officiel, dans les données.
+- [B → F] `src/assets/mascotte/animations.json` est un **bouche-trou** (aucune planche d'image) pour que `npx tsc` passe : la nouvelle mascotte
+  du tutoriel le remplacera.
+- [A → C] Le moteur lit `data/cards.json` via `src/game/catalog.ts` (`cardDef`, `setCatalog`). Quand le chargeur de
+  cartes de `src/cards/` sera prêt, il peut appeler `setCatalog(cartes, decks)` ; garder les champs `type`, `life`,
+  `dmg`, `pow`, `hp`, `supportCost`, `support.timing` et les codes `C-001` (Chakra) / `S-001` (Apparition).
+- [A → D] Nouvelles formes d'état et d'actions (`GameState.chain`, `players[p].life`, plus de DON!! ni de cartes de Vie) :
+  `net/` et `legacy-op/game/replay.ts` seront à adapter au moment de brancher la salle sur le nouveau moteur.
+- [A → utilisateur] **Deux sessions du chantier A ont tourné en même temps** le 19/12. La seconde n'a rien écrasé (protection contre les fichiers modifiés), mais elle a créé par erreur `src/game/legacy/` (10 fichiers vides) : **dossier à supprimer**. Elle avait écrit sa propre variante du moteur, avec en plus du combat DMG/POW/HP (`declareAttack` / `resolveAttack` / `cancelAttack`), la chaîne de Soutiens LIFO (`activateSupport` / `resolveSupport`, vérification des moments yourMain / opponentAttack / supportActivated / quick), l'apparition des EX (`summonEx`) et 28 tests ; elle est gardée dans la discussion de cette session (archive `moteur-naruto-variante-B.tar.gz`) pour reprendre ces parties dans le moteur en place si tu le souhaites.
