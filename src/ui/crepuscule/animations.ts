@@ -131,7 +131,8 @@ export function useAnimationsCartes(racine: RefObject<HTMLElement>, calque: RefO
       }
     });
 
-    if (changement && !mouvementReduit()) {
+    // Un lâcher sans changement d'état (carte lâchée hors zone) anime quand même le retour.
+    if ((changement || departs.current.size > 0) && !mouvementReduit()) {
       const pile = (joueur: string, zone: string): Place | null => {
         const el = root.querySelector<HTMLElement>(`[data-pile="${joueur}|${zone === 'exclusion' ? 'trash' : zone}"]`);
         return el ? place(el, root) : null;

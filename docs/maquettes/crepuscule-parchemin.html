@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — fenêtres en parchemin</title>
+<style>
+/* Maquette « parchemin d'invocation » pour les fenêtres de la partie (fiche de carte, menu du clic
+   droit, Riposte !, avant-partie). Dessin original en CSS/SVG : papier crème encadré d'un filet olive,
+   bout intérieur roulé à GAUCHE (rouleau jaune, embouts rouges), le papier se déroule vers la DROITE. */
+@font-face { font-family: 'Potta One'; src: url('../../node_modules/@fontsource/potta-one/files/potta-one-latin-400-normal.woff2') format('woff2'); }
+
+html, body { margin: 0; height: 100%; background: #2a2140; font-family: 'Potta One', sans-serif; color: #fff; }
+.ecran { width: 1280px; height: 720px; position: relative; overflow: hidden; margin: 0 auto;
+  background: linear-gradient(180deg,#2a2140 0%,#4a3a62 40%,#7a5a78 75%,#9c7078 100%); }
+.titre { position: absolute; left: 24px; top: 14px; font-size: 22px; color: #fff4c4; }
+.note { position: absolute; left: 24px; top: 44px; font-size: 12px; color: #ffd9a0; }
+button.rejouer { position: absolute; right: 24px; top: 16px; font: 13px 'Potta One'; padding: 5px 14px; border-radius: 9px; border: 2px solid #fff4de; background: transparent; color: #fff; cursor: pointer; }
+
+/* ---------- Le parchemin ---------- */
+.parchemin {
+  --roul: 26px;               /* diamètre du rouleau de gauche */
+  position: absolute;
+  padding-left: calc(var(--roul) - 6px);
+  filter: drop-shadow(0 10px 18px rgba(10,5,15,.55));
+}
+/* Papier : crème, filet olive intérieur (comme les parchemins au sol), sceau d'encre très pâle. */
+.parchemin .papier {
+  position: relative;
+  box-sizing: border-box;
+  padding: 14px 18px 14px 20px;
+  color: #2b1b12;
+  border-radius: 2px 6px 6px 2px;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.55), transparent 60%),
+    linear-gradient(180deg, #fbf4de 0%, #f4e7c4 55%, #ead9ad 100%);
+  box-shadow:
+    inset 0 0 0 5px #f8efd5,
+    inset 0 0 0 7px rgba(107, 90, 58, .75),
+    inset 0 0 18px rgba(140, 110, 60, .35);
+  clip-path: inset(0 0 0 0);
+  animation: derouler .55s cubic-bezier(.2,.8,.2,1) both;
+}
+/* Sceau d'invocation à l'encre, très pâle, dans le coin bas droit. */
+.parchemin .papier::after {
+  content: ''; position: absolute; right: -24px; bottom: -28px; width: 140px; height: 140px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%232b1b12' stroke-linecap='round'%3E%3Ccircle cx='80' cy='80' r='52' stroke-width='3'/%3E%3Ccircle cx='80' cy='80' r='36' stroke-width='1.5' stroke-dasharray='6 5'/%3E%3Cpath d='M80 14v14M80 132v14M14 80h14M132 80h14M34 34l10 10M116 116l10 10M126 34l-10 10M34 126l10-10' stroke-width='4'/%3E%3Cpath d='M66 72c8-10 20-10 28 0M64 90c10 8 22 8 32-2M80 62v36' stroke-width='5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: .08;
+}
+.parchemin .papier::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(120,90,40,.22), transparent 18px);  /* ombre du rouleau */
+}
+/* Rouleau (bout intérieur) à gauche : cylindre jaune ombré, embouts rouges en haut et en bas. */
+.parchemin .rouleau {
+  position: absolute; left: 0; top: -7px; bottom: -7px; width: var(--roul);
+  border-radius: 7px;
+  background: linear-gradient(90deg, #8f6c12 0%, #d8b24a 22%, #f6dc84 42%, #e5c25a 62%, #b38b22 85%, #7c5a0c 100%);
+  box-shadow: 2px 0 4px rgba(60,40,10,.45);
+}
+.parchemin .rouleau::before, .parchemin .rouleau::after {
+  content: ''; position: absolute; left: -3px; right: -3px; height: 11px; border-radius: 5px;
+  background: linear-gradient(90deg, #4a0f19 0%, #8d2434 25%, #c44a58 45%, #9b2a3a 70%, #4a0f19 100%);
+  box-shadow: 0 1px 2px rgba(0,0,0,.4);
+}
+.parchemin .rouleau::before { top: -6px; }
+.parchemin .rouleau::after { bottom: -6px; }
+/* Filet de papier qui sort du rouleau. */
+.parchemin .rouleau i { position: absolute; right: -4px; top: 6px; bottom: 6px; width: 5px; background: linear-gradient(90deg,#e9d8aa,#fbf4de); }
+
+@keyframes derouler { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .parchemin .papier { animation: none; } }
+
+/* ---------- Contenu sur papier ---------- */
+.encre-titre { font-size: 24px; line-height: 1; color: #a3241c; }
+.encre-sous { font-size: 11px; color: #7a5a2a; }
+.pastille { display: inline-block; padding: 0 5px; margin: 0 2px 1px 0; border-radius: 5px; background: #e2741b; color: #fff8e6; font-size: .92em; line-height: 1.45; }
+.nom { color: #8d2434; text-decoration: underline; text-decoration-color: rgba(141,36,52,.4); text-underline-offset: 2px; }
+.bloc { padding: 7px 8px; border-radius: 6px; background: rgba(162, 36, 28, .07); border: 1px solid rgba(163,36,28,.35); }
+.stat { padding: 2px 7px; border-radius: 7px; background: #2b1b12; color: #fff; text-align: center; min-width: 32px; }
+.stat small { display: block; font-size: 9px; color: #ffd9a0; }
+.bouton { flex: 1; font: 13px 'Potta One'; height: 32px; border-radius: 8px; border: 2px solid #6b5a3a; background: transparent; color: #2b1b12; }
+.bouton.principal { border: 0; background: linear-gradient(100deg,#c8341c,#e88a1a); color: #fff8e6; }
+.item { font-size: 12px; padding: 5px 8px; border-radius: 6px; }
+.item:hover, .item.survol { background: rgba(141,36,52,.12); }
+.sep { height: 1px; margin: 4px 6px; background: rgba(107,90,58,.45); }
+.riposte { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; border-radius: 8px; border: 2px solid #b08a2c; background: rgba(255,255,255,.35); font-size: 12px; }
+.riposte .cout { width: 22px; height: 22px; border-radius: 50%; background: #e2741b; color: #fff8e6; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.etiquette { position: absolute; font-size: 12px; color: #fff4c4; }
+</style>
+</head>
+<body>
+<div class="ecran">
+  <div class="titre">Maquette · fenêtres en parchemin</div>
+  <div class="note">Bout intérieur roulé à gauche, le papier se déroule vers la droite à l'ouverture (coupé si « moins d'animations »).</div>
+  <button class="rejouer" onclick="document.querySelectorAll('.papier').forEach(p=>{p.style.animation='none';p.offsetWidth;p.style.animation=''})">Rejouer le déroulé</button>
+
+  <!-- 1. Fiche de carte (panneau de gauche) -->
+  <div class="etiquette" style="left:40px; top:78px">Fiche de carte</div>
+  <div class="parchemin" style="left:24px; top:112px; width:320px">
+    <div class="rouleau"><i></i></div>
+    <div class="papier">
+      <div style="display:flex; gap:10px">
+        <img src="../../public/cartes/N-011.webp" alt="" style="width:110px; height:154px; object-fit:cover; border-radius:7px; border:2px solid #6b5a3a; background:#241a28">
+        <div style="display:flex; flex-direction:column; gap:4px">
+          <div style="font-size:15px">Ino Yamanaka</div>
+          <div class="encre-sous">Special · Hidden Leaf Village</div>
+          <div style="display:flex; gap:5px; margin-top:auto">
+            <div class="stat"><small>DMG</small>2</div>
+            <div class="stat"><small>POW</small><span style="color:#f7c21b">5</span></div>
+            <div class="stat"><small>HP</small><span style="color:#8fd18a">8</span></div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:9px; font-size:11.5px; line-height:1.45">
+        <span class="pastille">Activate: Main</span><span class="pastille">Once Per Turn</span> If you have <span class="nom">Shikamaru Nara</span> and <span class="nom">Choji Akimichi</span> on your field, this Character, <span class="nom">Shikamaru Nara</span> and <span class="nom">Choji Akimichi</span> gain <span class="pastille">Rush</span> and +5 power/+1 damage during this turn.
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Menu du clic droit -->
+  <div class="etiquette" style="left:390px; top:78px">Menu du clic droit</div>
+  <div class="parchemin" style="left:380px; top:112px; width:240px">
+    <div class="rouleau"><i></i></div>
+    <div class="papier" style="padding:10px 10px 10px 14px; display:flex; flex-direction:column">
+      <div class="encre-sous" style="padding:0 8px 6px; font-size:12px; color:#a3241c">Choji Akimichi</div>
+      <div class="item">Incliner</div>
+      <div class="item survol">Dégâts +1</div>
+      <div class="item">Dégâts −1</div>
+      <div class="item">POW +1</div>
+      <div class="sep"></div>
+      <div class="item">Vers la main</div>
+      <div class="item">Vers la défausse</div>
+      <div class="item">Sur le dessus du deck</div>
+    </div>
+  </div>
+
+  <!-- 3. Riposte ! -->
+  <div class="etiquette" style="left:676px; top:78px">Panneau « Riposte ! »</div>
+  <div class="parchemin" style="left:664px; top:112px; width:330px">
+    <div class="rouleau"><i></i></div>
+    <div class="papier" style="display:flex; flex-direction:column; gap:7px">
+      <div style="display:flex; align-items:baseline; gap:10px">
+        <div class="encre-titre">Riposte !</div>
+        <div class="encre-sous">Chakra dispo : 3</div>
+      </div>
+      <div style="font-size:11px">Sasuke Uchiha attaque ton Leader · DMG 2</div>
+      <div class="riposte"><span class="cout">1</span><span style="flex:1">Expansion Jutsu</span><span class="encre-sous">Choji Akimichi</span></div>
+      <div class="riposte"><span class="cout">2</span><span style="flex:1">Shadow Possession</span><span class="encre-sous">Shikamaru Nara</span></div>
+      <button class="bouton" style="flex:none; margin-top:2px">Passer · Espace</button>
+    </div>
+  </div>
+
+  <!-- 4. Avant-partie : dés / mulligan -->
+  <div class="etiquette" style="left:440px; top:412px">Avant-partie (dés, mulligan)</div>
+  <div class="parchemin" style="left:430px; top:446px; width:430px">
+    <div class="rouleau"><i></i></div>
+    <div class="papier" style="display:flex; flex-direction:column; gap:10px">
+      <div class="encre-titre" style="font-size:30px">Les dés !</div>
+      <div style="font-size:12px; line-height:1.4">Naruto Uzumaki contre Sasuke Uchiha · decks de démo de 30 cartes. Le plus haut dé choisit qui commence.</div>
+      <div style="display:flex; gap:10px">
+        <button class="bouton principal">Lancer les dés</button>
+        <button class="bouton">Retour</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

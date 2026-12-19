@@ -19,12 +19,12 @@ import type { GameState, PlayerId, ZoneId } from '../../game/types';
 import { availableChakra, drawCountFor, mayMulligan, opponentOf } from '../../rules';
 import {
   couleurCarte, CREAM, defDe, DOS, FOND_CARTE, fondVie, INK, JAUNE, ligneTypes, MOMENTS, monogramme, nomAffiche,
-  prenom, soutienDe, teinteDos, teinteVie, textesDe, conditionDe, VERT, ORANGE,
+  prenom, soutienDe, teinteDos, teinteVie, textesDe, conditionDe, VERT,
 } from './cartes';
 import { Scene, useScene } from './Scene';
 import { useAnimationsCartes } from './animations';
 import { imageCarte, imageDos } from './images';
-import { Dos, Recto } from './Visuels';
+import { Dos, Parchemin, Recto, TexteEffet } from './Visuels';
 
 export const FOND_TABLE = 'linear-gradient(180deg,#2a2140 0%,#4a3a62 40%,#7a5a78 75%,#9c7078 100%)';
 
@@ -75,6 +75,20 @@ interface Attaque {
   cible: string;
 }
 
+/** Ta main : haut des cartes (le reste sort de l'écran) et largeur maximale. Ta rangée arrière
+ *  (Chakra, Soutiens) s'arrête au-dessus de MAIN_HAUT : la main ne la cache jamais. */
+const MAIN_HAUT = 636;
+
+/** Personnages et Soutiens : même format (et Leader, Deck, à hauteur de la ligne Soutiens). */
+const CARTE = { w: 74, h: 104, gap: 10 };
+/** Chakra (et Apparition, Défausse, à hauteur de la ligne Chakra). */
+const TUILE = { w: 40, h: 56, gap: 6 };
+/** Hauts des 3 lignes de chaque moitié (scène 1280 × 720). Ta ligne Chakra s'arrête avant MAIN_HAUT ;
+ *  la Vie tient entre les deux lignes de Personnages (310 → 358). */
+const LIGNES_LUI = { chakra: 38, soutiens: 98, perso: 206 };
+const LIGNES_MOI = { chakra: 574, soutiens: 466, perso: 358 };
+const MAIN_LARGEUR = 620;
+
 const PHASES: { id: GameState['turn']['phase']; label: string }[] = [
   { id: 'refresh', label: 'Refresh' },
   { id: 'draw', label: 'Pioche' },
@@ -115,6 +129,12 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
   const state = session.state;
   const { versScene } = useScene();
   const [choisie, setChoisie] = useState<string | null>(null);
+  const [survol, setSurvol] = useState<string | null>(null);
+  const [apercu, setApercuBrut] = useState<'texte' | 'carte'>(() => (localStorage.getItem('crep-apercu') === 'carte' ? 'carte' : 'texte'));
+  const setApercu = (v: 'texte' | 'carte') => {
+    localStorage.setItem('crep-apercu', v);
+    setApercuBrut(v);
+  };
   const [menu, setMenu] = useState<Menu | null>(null);
   const [pile, setPile] = useState<{ joueur: PlayerId; zone: ZoneId } | null>(null);
   const [attaque, setAttaque] = useState<Attaque | null>(null);
@@ -235,12 +255,11 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
       if (!g?.actif) return;
       apresGlisse.current = true;
       setTimeout(() => (apresGlisse.current = false), 0);
+      // La carte repart du point où elle a été lâchée : vers sa nouvelle place, ou vers l'ancienne
+      // si elle n'a été lâchée sur aucune zone.
+      departs.current.set(g.uid, versScene(e.clientX, e.clientY));
       const c = cibleSous(e.clientX, e.clientY, g.uid);
-      if (c) {
-        // La carte glisse depuis le point où elle a été lâchée.
-        departs.current.set(g.uid, versScene(e.clientX, e.clientY));
-        deposer(g.uid, c);
-      }
+      if (c) deposer(g.uid, c);
     };
     window.addEventListener('pointermove', bouge);
     window.addEventListener('pointerup', lache);
@@ -263,7 +282,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     e.preventDefault();
     const p = versScene(e.clientX, e.clientY);
     const hauteur = 44 + items.reduce((h, it) => h + (it === 'sep' ? 9 : 27), 0);
-    setMenu({ x: Math.min(p.x, 1280 - 236), y: Math.max(4, Math.min(p.y, 720 - hauteur - 4)), titre, items });
+    setMenu({ x: Math.min(p.x, 1280 - 252), y: Math.max(4, Math.min(p.y, 720 - hauteur - 4)), titre, items });
   };
 
   const deplacements = (uid: string): ItemMenu[] => {
@@ -375,6 +394,9 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     ouvrirMenu(e, 'Partie', [
       { libelle: 'Redresser les cartes du joueur actif', action: () => act({ type: 'readyAll', player: state.turn.activePlayer }) },
       { libelle: 'Trier ta main', action: () => act({ type: 'sortHand', player: MOI }) },
+      apercu === 'texte'
+        ? { libelle: 'Aperçu : grande carte', action: () => setApercu('carte') }
+        : { libelle: 'Aperçu : fiche texte', action: () => setApercu('texte') },
       'sep',
       { libelle: 'Nouvelle partie', action: () => { setAttaque(null); setChoisie(null); setSession(() => nouvellePartie()); } },
       { libelle: "Retour à l'accueil", action: accueil },
@@ -425,6 +447,9 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     },
     onDoubleClick: double,
     onContextMenu: uid ? menuCarte(uid) : undefined,
+    // Aperçu au survol, sauf les cartes cachées de l'adversaire.
+    onPointerEnter: () => uid && (face !== false || carte(uid)?.owner === MOI) && setSurvol(uid),
+    onPointerLeave: () => setSurvol((v) => (v === uid ? null : v)),
   });
 
   const basculer = (uid: string) => () => {
@@ -451,12 +476,14 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     titre?: string;
     /** Image locale qui remplace le symbole et le texte. */
     img?: string;
+    /** Case vide : kanji de la zone en filigrane (style « sceau à l'encre »). */
+    vide?: string;
   }
 
   const fondImage = (url: string | undefined, sinon: string) => (url ? `center / cover no-repeat url("${url}"), ${sinon}` : sinon);
 
   const dos = (cle: string, ring: string, props?: Record<string, unknown>): Tuile => ({ cle, bg: DOS, bd: '3px solid ' + CREAM, glyph: '◎', fg: ring, gs: 24, props, img: imageDos() });
-  const vide = (cle: string): Tuile => ({ cle, bg: 'transparent', bd: '2px dashed rgba(255,244,222,.3)' });
+  const vide = (cle: string, k: string): Tuile => ({ cle, bg: '', bd: '', vide: k });
   const lueurChoisie = (uid: string, sh?: string) => (uid === choisie ? '0 0 16px rgba(247,162,27,.9)' : sh);
 
   const soutiens = (p: PlayerId): Tuile[] => {
@@ -468,19 +495,22 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
       const d = def(uid);
       return { cle: uid, bg: couleurCarte(d), bd: '3px solid ' + CREAM, glyph: monogramme(d), gs: 22, txt: soutienDe(d)?.nom ?? nomAffiche(d), sh: lueurChoisie(uid), props, img: imageCarte(c.cardId) };
     });
-    for (let i = uids.length; i < 5; i++) tuiles.push(vide(`vide-s${i}`));
+    for (let i = uids.length; i < 5; i++) tuiles.push(vide(`vide-s${i}`, '援'));
     return tuiles;
   };
 
   // Chakra disponibles d'abord, dépensés ensuite (comme sur la maquette).
-  const chakras = (p: PlayerId): Tuile[] =>
-    [...zones(p).chakra].sort((a, b) => Number(state.cards[b].faceUp) - Number(state.cards[a].faceUp)).map((uid) => {
+  const chakras = (p: PlayerId): Tuile[] => {
+    const tuiles: Tuile[] = [...zones(p).chakra].sort((a, b) => Number(state.cards[b].faceUp) - Number(state.cards[a].faceUp)).map((uid) => {
       const props = gestes(uid, retourner(uid), state.cards[uid].faceUp);
       if (state.cards[uid].faceUp) {
         return { cle: uid, bg: CREAM, bd: '3px solid #f28a1d', glyph: '気', fg: '#e2471c', gs: 28, sh: uid === choisie ? '0 0 16px rgba(247,162,27,.9)' : '0 0 12px rgba(79,212,232,.8)', props, img: imageCarte(state.cards[uid].cardId) };
       }
       return { ...dos(uid, '#4fd4e8', props), sh: lueurChoisie(uid) };
     });
+    for (let i = tuiles.length; i < 5; i++) tuiles.push(vide(`vide-c${i}`, '気'));
+    return tuiles;
+  };
 
   const piles = (p: PlayerId, ordre: 'defausse-deck' | 'deck-defausse'): Tuile[] => {
     const z = zones(p);
@@ -536,71 +566,90 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     };
   };
 
-  interface Groupe {
-    cle: string;
-    label: ReactNode;
-    tuiles: Tuile[];
-    drop?: string;
-  }
+  // Chaque côté en 3 lignes, en partant du bord de l'écran : Chakra, Soutiens, puis Personnages
+  // (près du centre). Colonnes de côté, à hauteur des lignes : Leader (ligne Soutiens) et Apparition
+  // (ligne Chakra) d'un côté ; Deck (ligne Soutiens) et Défausse (ligne Chakra) de l'autre. L'adversaire
+  // est le miroir de ta moitié. Étiquettes à l'extérieur des colonnes.
+  type Format = typeof CARTE;
+  const ligneW = (n: number, f: Format) => n * f.w + (n - 1) * f.gap;
+  const xLigne = 640 - ligneW(5, CARTE) / 2;
+  // Colonnes de côté (largeur d'une carte) ; les petites tuiles s'y collent côté lignes.
+  const xGauche = xLigne - 10 - CARTE.w;
+  const xDroite = xLigne + ligneW(5, CARTE) + 10;
 
-  const rangee = (p: PlayerId): Groupe[] => {
-    const z = zones(p);
-    const up = z.chakra.filter((uid) => state.cards[uid].faceUp).length;
-    const exclusion = z.exclusion.length > 0 && (
-      <span className="crep-lien" onClick={() => setPile({ joueur: p, zone: 'exclusion' })}> · Excl. {z.exclusion.length}</span>
+  const rendreTuile = (it: Tuile, f: Format = TUILE) => {
+    const grand = f.w > TUILE.w;
+    return (
+    <div
+      key={it.cle}
+      title={it.titre}
+      className={it.vide !== undefined ? (grand ? 'crep-case-vide' : 'crep-case-vide petite') : it.props ? 'crep-tuile' : undefined}
+      data-k={it.vide}
+      {...(it.props ?? {})}
+      style={{
+        width: f.w, height: f.h, boxSizing: 'border-box', borderRadius: grand ? 8 : 6, background: it.bg, border: it.bd, flexShrink: 0,
+        transform: it.tf ?? 'none', boxShadow: it.sh ?? 'none', color: it.fg ?? CREAM, display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center', gap: 2, transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s',
+        overflow: it.img ? 'hidden' : undefined, textShadow: it.bg.includes('url(') ? '0 0 4px #140e16, 0 0 8px #140e16' : undefined,
+      }}
+    >
+      {it.img ? (
+        <img src={it.img} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }} />
+      ) : (
+        <>
+          <div style={{ fontSize: Math.round((it.gs ?? 22) * (grand ? 1 : 0.65)), lineHeight: 1 }}>{it.glyph ?? ''}</div>
+          {grand && <div style={{ fontSize: 10, lineHeight: 1.15, textAlign: 'center', maxWidth: f.w - 8, overflow: 'hidden', overflowWrap: 'anywhere' }}>{it.txt ?? ''}</div>}
+        </>
+      )}
+    </div>
     );
-    const g = {
-      piles: (ordre: 'defausse-deck' | 'deck-defausse'): Groupe => ({
-        cle: 'piles',
-        label: <>{ordre === 'defausse-deck' ? 'Défausse · Deck' : 'Deck · Défausse'}{exclusion}</>,
-        tuiles: piles(p, ordre),
-      }),
-      soutiens: { cle: 'soutiens', label: `Soutiens ${z.support.length}/5`, tuiles: soutiens(p), drop: `${p}|support` },
-      chakra: { cle: 'chakra', label: `Chakra ${up}/${z.chakra.length || 5}`, tuiles: chakras(p), drop: `${p}|chakra` },
-      chefs: (ordre: 'app-leader' | 'leader-app'): Groupe => {
-        const a = apparition(p);
-        const l = leader(p);
-        const tuiles = (ordre === 'app-leader' ? [a, l] : [l, a]).filter((t): t is Tuile => !!t);
-        return { cle: 'chefs', label: ordre === 'app-leader' ? 'Apparition · Leader' : 'Leader · Apparition', tuiles };
-      },
-    };
-    return p === LUI ? [g.piles('defausse-deck'), g.soutiens, g.chakra, g.chefs('app-leader')] : [g.chefs('leader-app'), g.chakra, g.soutiens, g.piles('deck-defausse')];
   };
 
-  const rendreRangee = (p: PlayerId, top: number) => (
-    <div style={{ position: 'absolute', left: 0, top, width: 1280, display: 'flex', justifyContent: 'center', gap: 28, alignItems: 'flex-start', pointerEvents: 'none' }}>
-      {rangee(p).map((g) => (
-        <div key={g.cle} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, pointerEvents: 'auto' }}>
-          <div data-drop={g.drop} style={{ display: 'flex', gap: 8, alignItems: 'center', height: 104 }}>
-            {g.tuiles.map((it) => (
-              <div
-                key={it.cle}
-                title={it.titre}
-                className={it.props ? 'crep-tuile' : undefined}
-                {...(it.props ?? {})}
-                style={{
-                  width: it.w ?? 62, height: it.h ?? 86, boxSizing: 'border-box', borderRadius: 7, background: it.bg, border: it.bd,
-                  transform: it.tf ?? 'none', boxShadow: it.sh ?? 'none', color: it.fg ?? CREAM, display: 'flex', flexDirection: 'column',
-                  alignItems: 'center', justifyContent: 'center', gap: 3, transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s',
-                  overflow: it.img ? 'hidden' : undefined, textShadow: it.bg.includes('url(') ? '0 0 4px #140e16, 0 0 8px #140e16' : undefined,
-                }}
-              >
-                {it.img ? (
-                  <img src={it.img} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }} />
-                ) : (
-                  <>
-                    <div style={{ fontSize: it.gs ?? 22, lineHeight: 1 }}>{it.glyph ?? ''}</div>
-                    <div style={{ fontSize: 10, lineHeight: 1.1, textAlign: 'center', maxWidth: (it.w ?? 62) - 8, overflow: 'hidden', overflowWrap: 'anywhere' }}>{it.txt ?? ''}</div>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          <div style={{ fontSize: 11, color: '#fff4c4' }}>{g.label}</div>
-        </div>
-      ))}
+  const rendreLigne = (cle: string, tuiles: Tuile[], drop: string, top: number, f: Format) => (
+    <div
+      key={cle}
+      data-drop={drop}
+      style={{ position: 'absolute', left: 640 - ligneW(Math.max(5, tuiles.length), f) / 2, top, width: ligneW(Math.max(5, tuiles.length), f), height: f.h, display: 'flex', gap: f.gap }}
+    >
+      {tuiles.map((t) => rendreTuile(t, f))}
     </div>
   );
+
+  const rendreCote = (p: PlayerId) => {
+    const z = zones(p);
+    const y = p === MOI ? LIGNES_MOI : LIGNES_LUI;
+    const moi = p === MOI;
+    const up = z.chakra.filter((uid) => state.cards[uid].faceUp).length;
+    const [deck, defausse] = piles(p, 'deck-defausse');
+    // Ta moitié : chefs à gauche, piles à droite ; l'adversaire en miroir.
+    const xChefs = moi ? xGauche : xDroite;
+    const xPiles = moi ? xDroite : xGauche;
+    const seule = (t: Tuile | null, x: number, top: number, f: Format) => t && <div key={t.cle} style={{ position: 'absolute', left: x, top }}>{rendreTuile(t, f)}</div>;
+    // Petites tuiles (ligne Chakra) collées au bord intérieur de leur colonne.
+    const interieur = (x: number) => (x < 640 ? x + CARTE.w - TUILE.w : x);
+    const etiquette: CSSProperties = moi
+      ? { position: 'absolute', left: xDroite + CARTE.w + 10, fontSize: 11, color: '#fff4c4', whiteSpace: 'nowrap' }
+      : { position: 'absolute', right: 1280 - (xGauche - 10), fontSize: 11, color: '#fff4c4', whiteSpace: 'nowrap', textAlign: 'right' };
+    return (
+      <>
+        {rendreLigne(`chakra-${p}`, chakras(p), `${p}|chakra`, y.chakra, TUILE)}
+        {rendreLigne(`soutiens-${p}`, soutiens(p), `${p}|support`, y.soutiens, CARTE)}
+        {seule(leader(p), xChefs, y.soutiens, CARTE)}
+        {seule(apparition(p), interieur(xChefs), y.chakra, TUILE)}
+        {seule(deck, xPiles, y.soutiens, CARTE)}
+        {seule(defausse, interieur(xPiles), y.chakra, TUILE)}
+        <div style={{ ...etiquette, top: y.soutiens + CARTE.h / 2 - 8 }}>Soutiens {z.support.length}/5</div>
+        <div style={{ ...etiquette, top: y.chakra + TUILE.h / 2 - 8 }}>
+          Chakra {up}/{z.chakra.length || 5}
+          {z.exclusion.length > 0 && (
+            <span className="crep-lien" style={{ display: 'block' }} onClick={() => setPile({ joueur: p, zone: 'exclusion' })}>
+              Excl. {z.exclusion.length}
+            </span>
+          )}
+        </div>
+      </>
+    );
+  };
 
   // ----- Personnages -----
 
@@ -609,34 +658,34 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
   const rendreTerrain = (p: PlayerId, top: number) => {
     const uids = zones(p).characters;
     const places = Math.max(5, uids.length);
-    const largeur = places * 90 + (places - 1) * 14;
+    const largeur = places * CARTE.w + (places - 1) * CARTE.gap;
     return (
       <div
         data-drop={`${p}|characters`}
-        data-pas={104}
-        data-marge={45}
-        style={{ position: 'absolute', left: 640 - largeur / 2, top, display: 'flex', gap: 14 }}
+        data-pas={CARTE.w + CARTE.gap}
+        data-marge={CARTE.w / 2}
+        style={{ position: 'absolute', left: 640 - largeur / 2, top, display: 'flex', gap: CARTE.gap }}
       >
         {Array.from({ length: places }, (_, i) => {
           const uid = uids[i];
           const c = carte(uid);
           if (!uid || !c) {
             return (
-              <div key={`vide-${i}`} style={{ width: 90, height: 126, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ width: 86, height: 122, borderRadius: 8, border: '2px dashed rgba(255,244,222,.3)' }} />
+              <div key={`vide-${i}`} style={{ width: CARTE.w, height: CARTE.h, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="crep-case-vide" data-k="人" style={{ width: CARTE.w, height: CARTE.h }} />
               </div>
             );
           }
           const d = def(uid);
           const vif = surbrillance(uid);
           return (
-            <div key={uid} style={{ width: 90, height: 126, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div key={uid} style={{ width: CARTE.w, height: CARTE.h, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {c.faceUp ? (
                 <div
                   className="crep-tuile"
                   {...gestes(uid, basculer(uid), true)}
                   style={{
-                    width: 90, height: 126, flexShrink: 0, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE, position: 'relative',
+                    width: CARTE.w, height: CARTE.h, flexShrink: 0, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE, position: 'relative',
                     border: `3px solid ${vif ? '#f7c21b' : CREAM}`, boxShadow: vif ? '0 0 16px rgba(247,162,27,.9)' : 'none', overflow: 'hidden',
                     transform: c.rested ? 'rotate(90deg) scale(.8)' : 'none', display: 'flex', flexDirection: 'column', transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s',
                   }}
@@ -648,7 +697,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
                   className="crep-tuile"
                   {...gestes(uid, basculer(uid), false)}
                   style={{
-                    width: 90, height: 126, boxSizing: 'border-box', borderRadius: 8, background: DOS, border: `3px solid ${vif ? '#f7c21b' : CREAM}`,
+                    width: CARTE.w, height: CARTE.h, boxSizing: 'border-box', borderRadius: 8, background: DOS, border: `3px solid ${vif ? '#f7c21b' : CREAM}`,
                     boxShadow: vif ? '0 0 16px rgba(247,162,27,.9)' : 'none', transform: c.rested ? 'rotate(90deg) scale(.8)' : 'none', overflow: 'hidden',
                     display: 'flex', flexDirection: 'column', transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s',
                   }}
@@ -683,7 +732,8 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     <>
       <div
         style={{
-          position: 'absolute', left: 588, top: 312, width: 104, height: 104, borderRadius: '50%', border: '4px solid #fff4de', overflow: 'hidden',
+          // Entre les deux lignes de Personnages : pastille haute de 56 px (adversaire en haut, toi en bas).
+          position: 'absolute', left: 594, top: 312, width: 92, height: 44, borderRadius: 22, border: '3px solid #fff4de', overflow: 'hidden', boxSizing: 'border-box',
           boxShadow: '0 0 24px rgba(247,162,27,.55)', display: 'flex', flexDirection: 'column',
         }}
       >
@@ -693,7 +743,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
           onContextMenu={menuVie(LUI)}
           onClick={menuVie(LUI)}
           onWheel={molette(LUI)}
-          style={{ height: 50, background: fondVie(couleurJoueur(LUI)), display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontSize: 34, lineHeight: 1 }}
+          style={{ height: 18, background: fondVie(couleurJoueur(LUI)), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, lineHeight: 1 }}
         >
           {vie(LUI)}
         </div>
@@ -704,13 +754,13 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
           onContextMenu={menuVie(MOI)}
           onClick={menuVie(MOI)}
           onWheel={molette(MOI)}
-          style={{ flexGrow: 1, background: fondVie(couleurJoueur(MOI)), display: 'flex', alignItems: 'flex-start', justifyContent: 'center', fontSize: 34, lineHeight: 1.1, color: '#fff' }}
+          style={{ flexGrow: 1, background: fondVie(couleurJoueur(MOI)), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, lineHeight: 1, color: '#fff' }}
         >
           {vie(MOI)}
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 700, top: 322, fontSize: 12, color: teinteVie(couleurJoueur(LUI)) }}>{prenom(leaderDef(LUI))} · Vie</div>
-      <div style={{ position: 'absolute', left: 700, top: 386, fontSize: 12, color: teinteVie(couleurJoueur(MOI)) }}>{prenom(leaderDef(MOI))} · Vie</div>
+      <div style={{ position: 'absolute', left: 694, top: 312, fontSize: 11, color: teinteVie(couleurJoueur(LUI)) }}>{prenom(leaderDef(LUI))} · Vie</div>
+      <div style={{ position: 'absolute', left: 694, top: 340, fontSize: 11, color: teinteVie(couleurJoueur(MOI)) }}>{prenom(leaderDef(MOI))} · Vie</div>
     </>
   );
 
@@ -719,10 +769,10 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
   const mainAdverse = (() => {
     const uids = zones(LUI).hand;
     const n = uids.length;
-    const pas = n <= 5 ? 56 : Math.max(12, 250 / (n - 1));
+    const pas = n <= 5 ? 52 : Math.max(12, 220 / (n - 1));
     const rot = angles(n, 6, -6, [6, 3, 0, -3, -6]);
     return (
-      <div data-drop={`${LUI}|hand`} data-pas={pas} data-marge={10} style={{ position: 'absolute', left: 24, top: 168, width: 330, height: 124 }}>
+      <div data-drop={`${LUI}|hand`} data-pas={pas} data-marge={10} style={{ position: 'absolute', left: 24, top: 168, width: 300, height: 124 }}>
         <div style={{ position: 'absolute', left: 0, top: 0, fontSize: 11, color: '#cfe0ff' }}>Main adverse · {n}</div>
         {uids.map((uid, i) => (
           <div
@@ -742,27 +792,43 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     );
   })();
 
+  // Ta main, comme dans OPSimu : en bas au centre, par-dessus le bas de la table (la moitié basse des
+  // cartes sort de l'écran) ; la carte survolée se lève en entier. Entre les cartes, la table reste
+  // cliquable (la zone ne capte le pointeur que pendant un glisser).
   const maMain = (() => {
     const uids = zones(MOI).hand;
     const n = uids.length;
-    const pas = n <= 4 ? 74 : Math.max(12, 232 / (n - 1));
-    const rot = angles(n, -7, 7, [-7, -2, 2, 7]);
+    const lc = 92;
+    const hc = 129;
+    // Largeur bornée à la colonne Chakra + Soutiens, dont les cartes s'arrêtent au-dessus de la main.
+    const pas = n <= 1 ? lc : Math.min(lc + 6, (MAIN_LARGEUR - lc) / (n - 1));
+    const largeur = Math.max(lc, (n - 1) * pas + lc);
+    const rot = angles(n, -6, 6);
+    const milieu = (n - 1) / 2;
     return (
-      <div data-drop={`${MOI}|hand`} data-pas={pas} data-marge={14} style={{ position: 'absolute', left: 930, top: 420, width: 330, height: 140 }}>
-        <div style={{ position: 'absolute', left: 0, top: -2, fontSize: 11, color: '#fff4c4' }}>Ta main · {n}</div>
+      <div
+        data-drop={`${MOI}|hand`}
+        data-pas={pas}
+        data-marge={lc / 2 - pas / 2}
+        style={{ position: 'absolute', left: 640 - largeur / 2, top: MAIN_HAUT, width: largeur, height: hc, zIndex: 20, pointerEvents: glisse?.actif ? 'auto' : 'none' }}
+      >
+        <div style={{ position: 'absolute', right: '100%', top: 34, marginRight: 10, fontSize: 11, color: '#fff4c4', whiteSpace: 'nowrap', textShadow: '0 0 6px #140e16' }}>Ta main · {n}</div>
         {uids.map((uid, i) => {
+          const ecart = milieu > 0 ? Math.abs(i - milieu) / milieu : 0;
+          // L'emplacement (fixe) garde le survol pendant que la carte se lève.
           return (
-            <div
-              key={uid}
-              className="crep-tuile crep-main-carte"
-              {...gestes(uid, undefined, true)}
-              style={{
-                position: 'absolute', left: 14 + i * pas, top: 16, width: 84, height: 118, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE,
-                border: `3px solid ${uid === choisie ? '#f7c21b' : '#fff4de'}`, ['--rot' as string]: `${rot[i]}deg`, boxShadow: '0 8px 16px rgba(10,5,15,.5)',
-                overflow: 'hidden', display: 'flex', flexDirection: 'column',
-              } as CSSProperties}
-            >
-              <Recto cardId={state.cards[uid].cardId} />
+            <div key={uid} className="crep-main-place" style={{ position: 'absolute', left: i * pas, top: 0, width: lc, height: hc, pointerEvents: 'auto' }}>
+              <div
+                className="crep-tuile crep-main-carte crep-main-moi"
+                {...gestes(uid, undefined, true)}
+                style={{
+                  width: lc, height: hc, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE,
+                  border: `3px solid ${uid === choisie ? '#f7c21b' : '#fff4de'}`, ['--rot' as string]: `${rot[i]}deg`, ['--lift' as string]: `${Math.round(ecart * ecart * 12)}px`,
+                  boxShadow: '0 6px 16px rgba(10,5,15,.55)', overflow: 'hidden', display: 'flex', flexDirection: 'column',
+                } as CSSProperties}
+              >
+                <Recto cardId={state.cards[uid].cardId} />
+              </div>
             </div>
           );
         })}
@@ -772,8 +838,13 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
 
   // ----- Détail de carte -----
 
+  // Carte montrée à gauche : celle survolée, sinon celle choisie (clic), sinon ton Leader.
+  // Deux présentations au choix (menu de la partie) : « texte » = fiche plus haute avec les effets mis
+  // en forme ; « carte » = la carte elle-même en grand, assez pour lire son texte.
   const detail = (() => {
-    const uid = choisie && state.cards[choisie] ? choisie : zones(MOI).leader[0];
+    const montree = survol && state.cards[survol] ? survol : choisie && state.cards[choisie] ? choisie : null;
+    if (apercu === 'carte' && !survol) return null;
+    const uid = montree ?? zones(MOI).leader[0];
     const c = carte(uid);
     const d = c ? def(uid) : leaderDef(MOI);
     if (!d) return null;
@@ -781,62 +852,93 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     const s = soutienDe(d);
     const estLeader = d.type === 'Leader';
     const stats = d.type === 'Chakra' || d.type === 'Summon' ? null : [d.dmg ?? '–', c ? currentPower(state, uid!) : d.pow ?? '–', estLeader ? state.players[c?.owner ?? MOI].life : d.hp ?? '–'];
+    const nomsStats = ['DMG', 'POW', estLeader ? 'Vie' : 'HP'];
+    const couleursStats = ['#fff', JAUNE, VERT];
     const cond = conditionDe(d);
-    return (
-      <div
-        style={{
-          position: 'absolute', left: 24, top: 316, width: 330, height: 226, boxSizing: 'border-box', borderRadius: 14, background: 'rgba(20,14,22,.72)',
-          border: '2px solid rgba(255,244,222,.3)', padding: 12, display: 'flex', gap: 12,
-        }}
-      >
-        <div style={{ width: 140, height: 198, flexShrink: 0, boxSizing: 'border-box', borderRadius: 10, background: FOND_CARTE, border: '3px solid #fff4de', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {imageCarte(d.id) ? (
-            <img src={imageCarte(d.id)} alt={nomAffiche(d)} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+    const img = imageCarte(d.id);
+
+    // Blocs d'effets, sur papier (fiche) ou sur fond de carte sombre (grande carte sans image : `nuit`).
+    const blocs = (nuit: boolean) => (
+      <>
+        {s && d.support && (
+          <div style={{ padding: 7, borderRadius: 8, flexShrink: 0, background: nuit ? '#3a2236' : 'rgba(162,36,28,.07)', border: nuit ? '1px solid #f08a2c' : '1px solid rgba(163,36,28,.35)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: nuit ? JAUNE : 'var(--encre-rouge)' }}>
+              <span>Soutien · {s.nom}</span>
+              <span style={{ flexShrink: 0, marginLeft: 6 }}>coût {d.supportCost ?? 0}</span>
+            </div>
+            <div style={{ color: nuit ? '#fff4c4' : 'var(--encre-douce)', margin: '2px 0 3px' }}>{MOMENTS[d.support.timing]}</div>
+            <div><TexteEffet texte={s.texte} nuit={nuit} /></div>
+          </div>
+        )}
+        {cond && (
+          <div style={{ padding: 7, borderRadius: 8, flexShrink: 0, background: nuit ? '#2b2034' : 'rgba(107,90,58,.08)', border: nuit ? '1px solid rgba(255,244,222,.35)' : '1px solid rgba(107,90,58,.4)' }}>
+            <div style={{ color: nuit ? JAUNE : 'var(--encre-rouge)', marginBottom: 2 }}>Conditions d'apparition</div>
+            <TexteEffet texte={cond} nuit={nuit} />
+          </div>
+        )}
+        {textesDe(d).map((t, i) => (
+          <div key={i} style={{ flexShrink: 0 }}><TexteEffet texte={t} nuit={nuit} /></div>
+        ))}
+        {c && c.damage > 0 && <div style={{ color: nuit ? '#ff8a7a' : '#b3261e', flexShrink: 0 }}>Dégâts : {c.damage}</div>}
+      </>
+    );
+
+    if (apercu === 'carte') {
+      // Proposition B : la carte en grand (360 × 503), par-dessus la colonne de gauche, au survol.
+      return (
+        <div
+          style={{
+            position: 'absolute', left: 12, top: 110, width: 360, height: 503, boxSizing: 'border-box', borderRadius: 16, overflow: 'hidden', zIndex: 30,
+            border: '3px solid #fff4de', background: FOND_CARTE, boxShadow: '0 16px 40px rgba(10,5,15,.7)', pointerEvents: 'none', display: 'flex', flexDirection: 'column',
+          }}
+        >
+          {img ? (
+            <img src={img} alt={nomAffiche(d)} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           ) : (
-          <>
-          <div style={{ background: col, padding: '6px 8px', fontSize: 15, lineHeight: 1.1 }}>{nomAffiche(d)}</div>
-          <div style={{ fontSize: 10, padding: '3px 8px', color: '#fff4c4' }}>{ligneTypes(d)}</div>
-          <div style={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 50, color: col }}>{monogramme(d)}</div>
-          {stats && (
-            <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 15, padding: '6px 0', background: INK }}>
-              <span>{stats[0]}</span>
-              <span style={{ color: JAUNE }}>{stats[1]}</span>
-              <span style={{ color: VERT }}>{stats[2]}</span>
-            </div>
-          )}
-          </>
+            <>
+              <div style={{ background: col, padding: '8px 12px', fontSize: 22, lineHeight: 1.1 }}>{nomAffiche(d)}</div>
+              <div style={{ fontSize: 12, padding: '4px 12px', color: '#fff4c4' }}>{ligneTypes(d)}</div>
+              <div style={{ height: 90, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 64, color: col }}>{monogramme(d)}</div>
+              <div style={{ flexGrow: 1, padding: '4px 12px 8px', display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13, lineHeight: 1.4, overflow: 'hidden' }}>{blocs(true)}</div>
+              {stats && (
+                <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 20, padding: '6px 0', background: INK }}>
+                  {stats.map((v, i) => <span key={i} style={{ color: couleursStats[i] }}>{v}</span>)}
+                </div>
+              )}
+            </>
           )}
         </div>
-        <div className="crep-defile" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, lineHeight: 1.35, minWidth: 0, overflowY: 'auto' }}>
-          {stats && (
-            <div style={{ color: '#fff4c4' }}>
-              {estLeader ? 'DMG · POW · Vie' : 'DMG · POW · HP'}
-              {imageCarte(d.id) ? ` : ${stats.join(' · ')}` : ''}
-            </div>
-          )}
-          {s && d.support && (
-            <div style={{ padding: 7, borderRadius: 8, background: '#3a2236', border: '1px solid #f08a2c', flexShrink: 0 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: JAUNE }}>
-                <span>Soutien</span>
-                <span>coût {d.supportCost ?? 0}</span>
+      );
+    }
+
+    // Proposition A : fiche en parchemin (324 de large rouleau compris, 336 de haut au plus : elle
+    // s'arrête au-dessus de ta main), en-tête avec vignette et caractéristiques, effets en dessous.
+    return (
+      <Parchemin
+        style={{ left: 16, top: 296, width: 324 }}
+        papier={{ maxHeight: 336, padding: '12px 14px 12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}
+      >
+        <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
+          <div style={{ width: 120, height: 168, flexShrink: 0, boxSizing: 'border-box', borderRadius: 9, background: FOND_CARTE, border: '2px solid #6b5a3a', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative', color: '#fff' }}>
+            <Recto cardId={d.id} stats={false} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+            <div style={{ fontSize: 15, lineHeight: 1.15 }}>{nomAffiche(d)}</div>
+            <div style={{ fontSize: 10, color: 'var(--encre-douce)' }}>{ligneTypes(d) || d.type}</div>
+            {stats && (
+              <div style={{ display: 'flex', gap: 4, marginTop: 'auto' }}>
+                {stats.map((v, i) => (
+                  <div key={i} style={{ padding: '2px 4px', borderRadius: 7, background: INK, textAlign: 'center', minWidth: 30 }}>
+                    <div style={{ fontSize: 9, color: '#fff4c4' }}>{nomsStats[i]}</div>
+                    <div style={{ fontSize: 16, lineHeight: 1.1, color: couleursStats[i] }}>{v}</div>
+                  </div>
+                ))}
               </div>
-              <div style={{ fontSize: 12, margin: '3px 0' }}>{s.nom}</div>
-              <div style={{ color: '#fff4c4' }}>{MOMENTS[d.support.timing]}</div>
-              <div style={{ marginTop: 3 }}>{s.texte}</div>
-            </div>
-          )}
-          {cond && (
-            <div style={{ padding: 7, borderRadius: 8, background: '#2b2034', border: '1px solid rgba(255,244,222,.35)', flexShrink: 0 }}>
-              <div style={{ color: JAUNE }}>Conditions d'apparition</div>
-              <div style={{ marginTop: 3 }}>{cond}</div>
-            </div>
-          )}
-          {textesDe(d).map((t, i) => (
-            <div key={i} style={{ flexShrink: 0 }}>{t}</div>
-          ))}
-          {c && c.damage > 0 && <div style={{ color: '#ff8a7a', flexShrink: 0 }}>Dégâts : {c.damage}</div>}
+            )}
+          </div>
         </div>
-      </div>
+        <div className="crep-defile" style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 11.5, lineHeight: 1.4, minHeight: 0, overflowY: 'auto' }}>{blocs(false)}</div>
+      </Parchemin>
     );
   })();
 
@@ -854,7 +956,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     return (
       <div
         style={{
-          position: 'absolute', left: 926, top: 166, width: 330, height: 248, boxSizing: 'border-box', borderRadius: 14, background: INK, border: '3px solid #f28a1d',
+          position: 'absolute', left: 960, top: 166, width: 300, height: 248, boxSizing: 'border-box', borderRadius: 14, background: INK, border: '3px solid #f28a1d',
           padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, boxShadow: '0 0 30px rgba(242,138,29,.35)',
         }}
       >
@@ -881,7 +983,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
                 border: `2px solid ${r.jouable ? JAUNE : 'rgba(255,244,222,.35)'}`, background: FOND_CARTE, color: '#fff', opacity: r.jouable ? 1 : 0.6,
               }}
             >
-              <span style={{ width: 24, height: 24, flexShrink: 0, borderRadius: '50%', background: ORANGE, color: INK, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{r.cout}</span>
+              <span style={{ width: 24, height: 24, flexShrink: 0, borderRadius: '50%', background: '#f28a1d', color: INK, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{r.cout}</span>
               <span style={{ fontSize: 12, flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s?.nom}</span>
               <span style={{ fontSize: 10, color: '#fff4c4', flexShrink: 0 }}>{nomAffiche(r.def)}</span>
             </button>
@@ -944,14 +1046,12 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     const largeur = Math.max(420, Math.min(820, cartesMain.length * pasMain + 40));
     const rotMain = angles(cartesMain.length, -5, 5);
     return (
-      <div
-        style={{
-          position: 'absolute', left: 640 - largeur / 2, top: cartesMain.length ? 168 : 250, width: largeur, boxSizing: 'border-box', borderRadius: 14, background: INK, border: '3px solid #f28a1d',
-          padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10, boxShadow: '0 0 30px rgba(242,138,29,.35)',
-        }}
+      <Parchemin
+        style={{ left: 640 - (largeur + 18) / 2, top: cartesMain.length ? 168 : 250, width: largeur + 18, zIndex: 25 }}
+        papier={{ padding: '16px 18px 16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}
       >
-        <div style={{ fontSize: 30, lineHeight: 1, background: 'linear-gradient(100deg,#e2471c,#f7d21b)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>{titre}</div>
-        <div style={{ fontSize: 12, lineHeight: 1.4, color: '#fff' }}>{texte}</div>
+        <div style={{ fontSize: 30, lineHeight: 1, color: 'var(--encre-rouge)' }}>{titre}</div>
+        <div style={{ fontSize: 12, lineHeight: 1.4 }}>{texte}</div>
         {cartesMain.length > 0 && (
           <div style={{ display: 'flex', justifyContent: 'center', gap: pasMain - 84, padding: '6px 0 10px' }}>
             {cartesMain.map((uid, i) => (
@@ -962,10 +1062,12 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
                 data-face="1"
                 title={nomAffiche(def(uid))}
                 onClick={() => setChoisie(uid)}
+                onPointerEnter={() => setSurvol(uid)}
+                onPointerLeave={() => setSurvol((v) => (v === uid ? null : v))}
                 style={{
                   position: 'relative', width: 84, height: 118, flexShrink: 0, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE, cursor: 'pointer',
-                  border: `3px solid ${uid === choisie ? '#f7c21b' : '#fff4de'}`, ['--rot' as string]: `${rotMain[i]}deg`, boxShadow: '0 8px 16px rgba(10,5,15,.5)',
-                  overflow: 'hidden', display: 'flex', flexDirection: 'column',
+                  border: `3px solid ${uid === choisie ? '#f7c21b' : '#6b5a3a'}`, ['--rot' as string]: `${rotMain[i]}deg`, boxShadow: '0 6px 12px rgba(60,40,10,.4)',
+                  overflow: 'hidden', display: 'flex', flexDirection: 'column', color: '#fff',
                 } as CSSProperties}
               >
                 <Recto cardId={state.cards[uid].cardId} />
@@ -975,20 +1077,12 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
         )}
         <div style={{ display: 'flex', gap: 10 }}>
           {boutons.map((b) => (
-            <button
-              key={b.libelle}
-              onClick={b.action}
-              style={
-                b.principal
-                  ? { flexGrow: 1, fontSize: 14, height: 34, borderRadius: 9, border: 0, background: 'linear-gradient(100deg,#e2471c,#f7a21b)', color: '#1b1320' }
-                  : { flexGrow: 1, fontSize: 14, height: 34, borderRadius: 9, border: '2px solid #fff4de', background: 'transparent', color: '#fff' }
-              }
-            >
+            <button key={b.libelle} onClick={b.action} className={b.principal ? 'crep-bouton-principal' : 'crep-bouton-papier'} style={{ flexGrow: 1, height: 34, fontSize: 14 }}>
               {b.libelle}
             </button>
           ))}
         </div>
-      </div>
+      </Parchemin>
     );
   })();
 
@@ -999,34 +1093,32 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
     const uids = zones(pile.joueur)[pile.zone];
     const proprio = pile.joueur === MOI ? '' : ' adverse';
     return (
-      <div
-        style={{
-          position: 'absolute', left: 380, top: 120, width: 620, height: 440, boxSizing: 'border-box', borderRadius: 14, background: 'rgba(20,14,22,.95)',
-          border: '3px solid #f28a1d', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, boxShadow: '0 0 30px rgba(242,138,29,.35)',
-          opacity: glisse ? 0.25 : 1, pointerEvents: glisse ? 'none' : 'auto',
-        }}
+      <Parchemin
+        style={{ left: 370, top: 120, width: 640, height: 440, zIndex: 25, opacity: glisse ? 0.25 : 1, pointerEvents: glisse ? 'none' : 'auto' }}
+        papier={{ height: '100%', padding: '14px 16px 14px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}
       >
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-          <div style={{ fontSize: 26, lineHeight: 1, background: 'linear-gradient(100deg,#e2471c,#f7d21b)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
+          <div style={{ fontSize: 26, lineHeight: 1, color: 'var(--encre-rouge)' }}>
             {LIBELLES_ZONES[pile.zone]}{proprio}
           </div>
-          <div style={{ fontSize: 11, color: '#fff4c4', flexGrow: 1 }}>
+          <div style={{ fontSize: 11, color: 'var(--encre-douce)', flexGrow: 1 }}>
             {uids.length} carte{uids.length > 1 ? 's' : ''}{pile.zone === 'deck' ? ' · du dessus vers le dessous' : ''} · glisse une carte vers une zone
           </div>
           {pile.zone === 'deck' && (
             <button
               onClick={() => act({ type: 'shuffle', zone: { player: pile.joueur, zone: 'deck' }, seed: newSeed() })}
-              style={{ fontSize: 12, padding: '3px 12px', borderRadius: 8, border: '2px solid #fff4de', background: 'transparent', color: '#fff' }}
+              className="crep-bouton-papier"
+              style={{ fontSize: 12, height: 26, padding: '0 12px' }}
             >
               Mélanger
             </button>
           )}
-          <button onClick={() => setPile(null)} style={{ fontSize: 12, padding: '3px 12px', borderRadius: 8, border: '2px solid #fff4de', background: 'transparent', color: '#fff' }}>
+          <button onClick={() => setPile(null)} className="crep-bouton-papier" style={{ fontSize: 12, height: 26, padding: '0 12px' }}>
             Fermer · Échap
           </button>
         </div>
         <div className="crep-defile" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, overflowY: 'auto', alignContent: 'flex-start', paddingTop: 4 }}>
-          {uids.length === 0 && <div style={{ fontSize: 13, color: '#fff4c4' }}>Aucune carte.</div>}
+          {uids.length === 0 && <div style={{ fontSize: 13, color: 'var(--encre-douce)' }}>Aucune carte.</div>}
           {uids.map((uid) => {
             return (
               <div
@@ -1034,8 +1126,8 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
                 className="crep-tuile"
                 {...gestes(uid, undefined, true)}
                 style={{
-                  width: 84, height: 118, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE, border: `3px solid ${uid === choisie ? '#f7c21b' : '#fff4de'}`,
-                  overflow: 'hidden', display: 'flex', flexDirection: 'column', flexShrink: 0,
+                  width: 84, height: 118, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE, border: `3px solid ${uid === choisie ? '#f7c21b' : '#6b5a3a'}`,
+                  overflow: 'hidden', display: 'flex', flexDirection: 'column', flexShrink: 0, color: '#fff',
                 }}
               >
                 <Recto cardId={state.cards[uid].cardId} />
@@ -1043,7 +1135,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
             );
           })}
         </div>
-      </div>
+      </Parchemin>
     );
   })();
 
@@ -1087,8 +1179,8 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
   };
 
   const boutonPetit: CSSProperties = { fontSize: 11, padding: '3px 0', width: 76, borderRadius: 8, border: '2px solid #fff4de', background: 'transparent', color: '#fff' };
-  const pioche = (p: PlayerId, top: number) => (
-    <div style={{ position: 'absolute', left: 14, top, display: 'flex', flexDirection: 'column', gap: 8 }}>
+  const pioche = (p: PlayerId, top: number, enLigne = false) => (
+    <div style={{ position: 'absolute', left: enLigne ? 24 : 14, top, display: 'flex', flexDirection: enLigne ? 'row' : 'column', gap: 8 }}>
       <button style={boutonPetit} onClick={() => act({ type: 'draw', player: p, count: 1 })}>Piocher</button>
       <button style={boutonPetit} onClick={() => act({ type: 'shuffle', zone: { player: p, zone: 'deck' }, seed: newSeed() })}>Mélanger</button>
     </div>
@@ -1101,8 +1193,8 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
         <circle cx="640" cy="360" r="190" fill="none" stroke="#140e16" strokeWidth="9" strokeDasharray="420 30 160 50 300 40" opacity="0.8" />
         <circle cx="640" cy="360" r="150" fill="none" stroke="#fff4de" strokeWidth="2" strokeDasharray="4 10" opacity="0.35" />
         <path d="M60 362 C 300 350, 500 356, 640 360 S 1000 366, 1220 356 L 1222 364 C 1000 374, 800 370, 640 366 S 300 362, 58 370 Z" fill="#140e16" opacity="0.55" />
-        <path d="M0 556 C 300 548, 900 552, 1280 548 L 1280 720 L 0 720 Z" fill="#140e16" opacity="0.35" />
-        <path d="M0 0 L 1280 0 L 1280 162 C 900 168, 300 164, 0 168 Z" fill="#140e16" opacity="0.35" />
+        <path d="M0 464 C 300 456, 900 460, 1280 456 L 1280 720 L 0 720 Z" fill="#140e16" opacity="0.35" />
+        <path d="M0 0 L 1280 0 L 1280 200 C 900 206, 300 202, 0 206 Z" fill="#140e16" opacity="0.35" />
       </svg>
 
       <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 34, background: INK, display: 'flex', alignItems: 'center', gap: 16, padding: '0 18px', boxSizing: 'border-box' }}>
@@ -1142,13 +1234,13 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
         </button>
       </div>
 
-      {rendreRangee(LUI, 40)}
-      {rendreRangee(MOI, 566)}
+      {rendreCote(LUI)}
+      {rendreCote(MOI)}
       {pioche(LUI, 52)}
-      {pioche(MOI, 588)}
+      {pioche(MOI, 676, true)}
 
-      {rendreTerrain(LUI, 178)}
-      {rendreTerrain(MOI, 416)}
+      {rendreTerrain(LUI, LIGNES_LUI.perso)}
+      {rendreTerrain(MOI, LIGNES_MOI.perso)}
 
       {compteurVie}
       {mainAdverse}
@@ -1156,7 +1248,8 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
       {panneauRiposte}
       {maMain}
 
-      <div style={{ position: 'absolute', right: 20, bottom: 10, display: 'flex', gap: 18, fontSize: 12, color: '#fff4c4' }}>
+      {/* Aide : à droite de la main (qui occupe 290 → 990 en bas). */}
+      <div style={{ position: 'absolute', left: 1000, right: 14, bottom: 8, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 12, rowGap: 2, fontSize: 11, color: '#fff4c4' }}>
         <span>Clic : détail</span>
         <span>{attaque ? "Échap : stopper l'attaque" : 'Glisser : déplacer'}</span>
         <span>Espace : passer</span>
@@ -1169,7 +1262,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
         <div
           className="crep-menu"
           onPointerDown={(e) => e.stopPropagation()}
-          style={{ position: 'absolute', left: menu.x, top: menu.y, width: 232 }}
+          style={{ position: 'absolute', left: menu.x, top: menu.y, width: 248 }}
         >
           <div className="crep-menu-titre">{menu.titre}</div>
           {menu.items.map((it, i) =>
@@ -1192,6 +1285,8 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
       )}
 
       <div ref={calque} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 45 }} />
+      {/* Vrai glisser-déposer : la carte saisie quitte sa place (elle n'est plus que sous le pointeur). */}
+      {glisse?.actif && <style>{`[data-carte="${CSS.escape(glisse.uid)}"]{opacity:0 !important;}`}</style>}
       {fantome}
     </div>
   );

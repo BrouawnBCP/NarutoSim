@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — styles des cases du terrain</title>
+<style>
+/* Quatre propositions pour les cases du terrain (Personnages, Soutiens, Chakra), dessinées en CSS/SVG
+   originaux. Ouvrir via le serveur de dev : http://localhost:5191/docs/maquettes/crepuscule-cases.html
+   (les images de cartes viennent de public/cartes/, facultatives). */
+@font-face { font-family: 'Potta One'; src: url('/node_modules/@fontsource/potta-one/files/potta-one-latin-400-normal.woff2') format('woff2'); }
+html, body { margin: 0; background: #2a2140; font-family: 'Potta One', sans-serif; color: #fff; }
+.ecran { width: 1280px; height: 720px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 0;
+  background: linear-gradient(180deg,#2a2140 0%,#4a3a62 40%,#7a5a78 75%,#9c7078 100%); }
+.prop { position: relative; padding: 14px 18px; border: 1px solid rgba(255,244,222,.12); display: flex; flex-direction: column; align-items: center; gap: 7px; overflow: hidden; }
+.prop h2 { margin: 0; align-self: flex-start; font-weight: 400; font-size: 17px; color: #fff4c4; }
+.prop p { margin: -4px 0 2px; align-self: flex-start; font-size: 10.5px; color: #ffd9a0; }
+.ligne { display: flex; gap: 8px; position: relative; }
+.case { width: 52px; height: 73px; box-sizing: border-box; border-radius: 6px; position: relative; flex-shrink: 0; }
+.case.petite { width: 30px; height: 42px; border-radius: 4px; }
+.carte { width: 52px; height: 73px; border-radius: 6px; object-fit: cover; display: block; border: 2px solid #fff4de; box-sizing: border-box; }
+.dos { width: 52px; height: 73px; border-radius: 6px; background: #2a1d2e; border: 2px solid #fff4de; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: #f08a2c; font-size: 20px; }
+.chakra { width: 30px; height: 42px; border-radius: 4px; object-fit: cover; display: block; border: 1px solid #f28a1d; box-shadow: 0 0 8px rgba(79,212,232,.7); }
+.etiq { position: absolute; left: -66px; top: 50%; transform: translateY(-50%); font-size: 9px; color: #fff4c4; width: 58px; text-align: right; }
+
+/* ---------- 1. Sceau à l'encre ----------
+   Case vide = rectangle tracé au pinceau (bord irrégulier, encre crème) avec le kanji de la zone en filigrane. */
+.p1 .case { border: 0; background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 73' preserveAspectRatio='none'%3E%3Cpath d='M4 3.5 C 18 2, 34 4.5, 48.5 3 C 49.5 22, 47.5 50, 49 70 C 33 71.5, 17 69.5, 3.5 70.5 C 2.5 50, 4.5 24, 4 3.5 Z' fill='rgba(20,14,22,.28)' stroke='%23fff4de' stroke-opacity='.45' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.p1 .case::after { content: attr(data-k); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: rgba(255,244,222,.16); font-family: serif; }
+.p1 .case.petite::after { font-size: 14px; }
+
+/* ---------- 2. Plaques de bois ----------
+   Case vide = plaque sombre en creux (ombre intérieure), liseré doré fin, comme un emplacement gravé. */
+.p2 .case { background: linear-gradient(160deg, #3a2a2c, #241a22); box-shadow: inset 0 3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(247,194,27,.25), 0 1px 0 rgba(255,244,222,.15); }
+.p2 .case::after { content: ''; position: absolute; inset: 6px; border-radius: 3px; border: 1px solid rgba(247,194,27,.18); }
+.p2 .case.petite::after { inset: 4px; }
+.p2 .ligne { padding: 6px 8px; border-radius: 9px; background: linear-gradient(180deg, rgba(20,14,22,.35), rgba(20,14,22,.15)); box-shadow: inset 0 0 0 1px rgba(255,244,222,.08); }
+
+/* ---------- 3. Parchemin au sol ----------
+   Chaque ligne repose sur une bande de papier déroulée (rouleaux aux deux bouts) ; cases à l'encre. */
+.p3 .ligne { padding: 7px 14px; background: linear-gradient(180deg, #f6ebcf, #e8d6a8); box-shadow: inset 0 0 0 3px #f3e7c6, inset 0 0 0 4px rgba(107,90,58,.6), 0 6px 12px rgba(10,5,15,.45); border-radius: 2px; }
+.p3 .ligne::before, .p3 .ligne::after { content: ''; position: absolute; top: -5px; bottom: -5px; width: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, #8f6c12, #f6dc84 45%, #b38b22); box-shadow: 0 -4px 0 -1px #8d2434, 0 4px 0 -1px #8d2434; }
+.p3 .ligne::before { left: -8px; } .p3 .ligne::after { right: -8px; }
+.p3 .case { border: 1.5px solid rgba(43,27,18,.55); background: rgba(43,27,18,.04); }
+.p3 .case::after { content: attr(data-k); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; color: rgba(43,27,18,.18); font-family: serif; }
+.p3 .case.petite::after { font-size: 13px; }
+.p3 .carte, .p3 .dos { border-color: #6b5a3a; }
+
+/* ---------- 4. Cadres de chakra ----------
+   Case vide = seulement quatre coins lumineux (orange chakra) ; très léger, la table reste dégagée. */
+.p4 .case { background:
+  linear-gradient(#f7a21b,#f7a21b) left top / 10px 2px, linear-gradient(#f7a21b,#f7a21b) left top / 2px 10px,
+  linear-gradient(#f7a21b,#f7a21b) right top / 10px 2px, linear-gradient(#f7a21b,#f7a21b) right top / 2px 10px,
+  linear-gradient(#f7a21b,#f7a21b) left bottom / 10px 2px, linear-gradient(#f7a21b,#f7a21b) left bottom / 2px 10px,
+  linear-gradient(#f7a21b,#f7a21b) right bottom / 10px 2px, linear-gradient(#f7a21b,#f7a21b) right bottom / 2px 10px,
+  radial-gradient(ellipse at center, rgba(247,162,27,.10), transparent 70%);
+  background-repeat: no-repeat; filter: drop-shadow(0 0 3px rgba(247,162,27,.6)); opacity: .75; }
+.p4 .case.petite { background-size: 7px 2px, 2px 7px, 7px 2px, 2px 7px, 7px 2px, 2px 7px, 7px 2px, 2px 7px, auto; }
+</style>
+</head>
+<body>
+<div class="ecran" id="ecran"></div>
+<script>
+// Même terrain pour chaque proposition : ligne Personnages (2 cartes), Soutiens (1 caché, 1 visible), Chakra (5).
+const props = [
+  ['p1', '1 · Sceau à l\'encre', 'Cases tracées au pinceau, kanji de la zone en filigrane (人 Personnage, 援 Soutien, 気 Chakra).'],
+  ['p2', '2 · Plaques gravées', 'Emplacements en creux, liseré doré ; chaque ligne posée sur un plateau sombre.'],
+  ['p3', '3 · Parchemin au sol', 'Chaque ligne sur une bande de parchemin déroulée, rouleaux aux deux bouts, cases à l\'encre.'],
+  ['p4', '4 · Cadres de chakra', 'Seulement quatre coins lumineux orange : le plus léger, la table reste dégagée.'],
+];
+const vides = (n, k, petite) => Array.from({ length: n }, () => `<div class="case${petite ? ' petite' : ''}" data-k="${k}"></div>`).join('');
+document.getElementById('ecran').innerHTML = props.map(([c, t, d]) => `
+  <div class="prop ${c}">
+    <h2>${t}</h2><p>${d}</p>
+    <div class="ligne"><span class="etiq">Personnages</span><img class="carte" src="/cartes/N-006.webp"><img class="carte" src="/cartes/N-009.webp">${vides(3, '人')}</div>
+    <div class="ligne"><span class="etiq">Soutiens</span><div class="dos">◎</div><img class="carte" src="/cartes/N-002.webp">${vides(3, '援')}</div>
+    <div class="ligne"><span class="etiq">Chakra</span>${'<img class="chakra" src="/cartes/C-001.png">'.repeat(3)}${vides(2, '気', true)}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>

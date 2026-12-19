@@ -92,3 +92,9 @@ export function textesDe(def: CardDef | undefined): string[] {
 export function conditionDe(def: CardDef | undefined): string | undefined {
   return def?.summonRequirements;
 }
+
+/** Noms de toutes les cartes : dans un texte d'effet, « [Shikamaru Nara] » désigne une carte, pas un mot-clé. */
+const NOMS = new Set((cardsFile as unknown as { cards: { name: string }[] }).cards.map((c) => c.name.toLowerCase()));
+export function estNomDeCarte(t: string): boolean {
+  return NOMS.has(t.toLowerCase());
+}
