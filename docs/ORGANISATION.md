@@ -110,12 +110,12 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   `readyAll`, `normalSummon`, `setSupport`, `recovery`, `draw`, `mill`, `shuffle`, `endTurn`. Avant-partie :
   `lockDeck` (avec `demoLockedDeck('demo-naruto' | 'demo-sasuke', seed)`), `rollDice`, `chooseFirst`, `mulligan`
   (`mayMulligan(state, p)` dit qui peut). Refus du mode assisté : entrée de journal qui commence par « ⚠ ».
-- [A → utilisateur] Fichiers vides à supprimer à la main (la session planifiée n'avait pas le droit d'effacer) :
+- ~~[A → utilisateur] Fichiers vides à supprimer à la main (la session planifiée n'avait pas le droit d'effacer) :
   `src/game/replay.ts`, `src/game/optcgsim.ts`, `src/game/standings.ts`, `src/rules/autoResolve.ts`, `src/rules/cardRules.ts`,
   `src/rules/conditions.ts`, `src/rules/passives.ts`, `src/rules/stepChoices.ts` (leur contenu est dans `src/legacy-op/`).
   Vérification faite sur une copie du projet (pas de shell sur l'ordinateur) : `npx tsc --noEmit -p .` ne signale que les
   17 erreurs d'images manquantes déjà présentes (GuideSprite, guideMotion, TutorialGuide : chantier B), `npm test` 19/19.
-  À relancer sur l'ordinateur après `npm install`, puis commit `[moteur]` (aucun commit n'a été fait).
+  À relancer sur l'ordinateur après `npm install`, puis commit `[moteur]` (aucun commit n'a été fait).~~ Fait le 20/12 : supprimés et commités avec le moteur (`[moteur]`).
 - [B → tous] **`src/main.tsx` monte `src/ui/crepuscule/NarutoApp.tsx`** (alias de `CrepusculeApp.tsx`) : l'ancien `App.tsx` d'OPSimu et ses
   feuilles de style (`styles.css`, `horizon*.css`, `builder.css`, `mobile.css`, `assets/polices/`) ne sont plus chargés, mais restent dans le dépôt.
   Pour brancher un mode (Duel → D, Dojo → E, Decks → C, Leçon → F), ajouter son écran dans `CrepusculeApp.tsx` (`choisir`), dans une `Scene`
@@ -133,4 +133,4 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   `dmg`, `pow`, `hp`, `supportCost`, `support.timing` et les codes `C-001` (Chakra) / `S-001` (Apparition).
 - [A → D] Nouvelles formes d'état et d'actions (`GameState.chain`, `players[p].life`, plus de DON!! ni de cartes de Vie) :
   `net/` et `legacy-op/game/replay.ts` seront à adapter au moment de brancher la salle sur le nouveau moteur.
-- [A → utilisateur] **Deux sessions du chantier A ont tourné en même temps** le 19/12. La seconde n'a rien écrasé (protection contre les fichiers modifiés), mais elle a créé par erreur `src/game/legacy/` (10 fichiers vides) : **dossier à supprimer**. Elle avait écrit sa propre variante du moteur, avec en plus du combat DMG/POW/HP (`declareAttack` / `resolveAttack` / `cancelAttack`), la chaîne de Soutiens LIFO (`activateSupport` / `resolveSupport`, vérification des moments yourMain / opponentAttack / supportActivated / quick), l'apparition des EX (`summonEx`) et 28 tests ; elle est gardée dans la discussion de cette session (archive `moteur-naruto-variante-B.tar.gz`) pour reprendre ces parties dans le moteur en place si tu le souhaites.
+- [A → utilisateur] **Deux sessions du chantier A ont tourné en même temps** le 19/12. La seconde n'a rien écrasé (protection contre les fichiers modifiés), mais elle a créé par erreur `src/game/legacy/` (10 fichiers vides) : ~~dossier à supprimer~~ supprimé le 20/12. Elle avait écrit sa propre variante du moteur, avec en plus du combat DMG/POW/HP (`declareAttack` / `resolveAttack` / `cancelAttack`), la chaîne de Soutiens LIFO (`activateSupport` / `resolveSupport`, vérification des moments yourMain / opponentAttack / supportActivated / quick), l'apparition des EX (`summonEx`) et 28 tests ; elle est gardée dans la discussion de cette session (archive `moteur-naruto-variante-B.tar.gz`) pour reprendre ces parties dans le moteur en place si tu le souhaites.
