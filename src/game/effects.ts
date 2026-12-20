@@ -366,15 +366,21 @@ function affected(state: GameState, uid: string, ctx: Ctx): boolean {
 
 /**
  * Fait apparaître un Personnage par un effet (pas la carte Apparition) ; déclenche ses [On Summon]
- * sauf si ses effets sont annulés. Sans place (5 Personnages en mode assisté), il va à la défausse.
+ * sauf si ses effets sont annulés. Sans place (5 Personnages en mode assisté) : un Soutien (« Summon
+ * this card ») part à la défausse comme après usage ; une carte du deck ou de la défausse y reste [?].
  */
 export function summonCharacter(state: GameState, uid: string, opts: { negated?: boolean } = {}): boolean {
   const card = state.cards[uid];
   if (!card) return false;
   const zones = state.players[card.owner].zones;
   if (state.settings.assisted && zones.characters.length >= resolveRules(state.settings.rules).characterLimit) {
-    moveTo(state, uid, 'trash', true);
-    log(state, card.owner, `${cardName(state, uid)} n'a pas de place : à la défausse`);
+    const from = findCardLocation(state, uid)?.zone;
+    if (from === 'support' || from === 'hand') {
+      moveTo(state, uid, 'trash', true);
+      log(state, card.owner, `${cardName(state, uid)} n'a pas de place : à la défausse`);
+    } else {
+      log(state, card.owner, `${cardName(state, uid)} n'a pas de place (${resolveRules(state.settings.rules).characterLimit} Personnages) : reste où il est`);
+    }
     return false;
   }
   moveTo(state, uid, 'characters', true);

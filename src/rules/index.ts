@@ -155,7 +155,7 @@ export function checkAction(state: GameState, action: GameAction): string | null
     }
     case 'recovery': {
       const { player } = action;
-      if (!ownTurn(player)) return "ce n'est pas ton tour";
+      if (rules.recoveryOwnTurnOnly && !ownTurn(player)) return "[Recovery] pendant ton tour";
       if (playerTurnIndex(state, player) < rules.recoveryFromTurn) return '[Recovery] à partir de ton deuxième tour';
       const leader = state.cards[state.players[player].zones.leader[0] ?? ''];
       if (!leader) return 'pas de Leader';

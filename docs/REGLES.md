@@ -40,7 +40,7 @@ Le texte d'une carte prime toujours sur ces règles.
 ## 4. Tour : Refresh → Draw → Main → End [O, tapis]
 
 1. **Refresh** : redresser ses cartes inclinées (Personnages, Leader, Apparition). Les Chakra ne se retournent **pas** [O][C].
-   Les Personnages retrouvent tous leurs HP (les dégâts s'effacent) [C].
+   (Les dégâts des Personnages se sont effacés à la fin du tour précédent, voir End.)
 2. **Draw** : 1 carte pour le premier joueur à son premier tour, 2 pour le second à son premier tour, puis 2 pour tous [C].
 3. **Main**, dans l'ordre voulu :
    - une apparition normale par tour : incliner la carte Apparition, poser un Personnage de la main (gratuit) [O] ;
@@ -48,7 +48,7 @@ Le texte d'une carte prime toujours sur ces règles.
    - activer des Soutiens (section 6), des capacités [Activate: Main], la Recovery du Leader ;
    - faire apparaître des EX (section 7) ;
    - attaquer (section 5). Il n'y a pas de phase de combat séparée [O][C].
-4. **End** : les effets « during this turn » tombent.
+4. **End** : les dégâts des Personnages s'effacent [D] et les effets « during this turn » tombent.
 
 Aucun joueur n'attaque pendant son propre premier tour, même avec [Rush] [D][C].
 
@@ -123,6 +123,7 @@ la liste et le journal dit « à appliquer à la main ». Test : aucune carte de
 | Choose (up to) N (rested) (non-EX) Character / Leader or Character | Soutiens, N-001, N-013, N-014 | Cibles vérifiées (nombre, inclinée, non-EX), Leaders et Personnages des deux camps | O (texte) |
 | Flip N of your CHAKRA face-down | N-001 | Coût payé à l'activation | O |
 | Summon this card | N-002, N-008, N-010, N-021 | Le Soutien apparaît comme Personnage (sans carte Apparition), sinon défausse ; sans place : défausse [?] | O / C |
+| (sans place, carte du deck ou de la défausse) | N-003, N-005, N-019, N-022 | Elle reste où elle est (révélée : reste sur le deck) | ? |
 | interrupt that attack | N-008 | `battle.interrupted` : pas de dégâts | O |
 | Negate that card | N-009, N-016 | Annule le maillon auquel il répond (défaussé sans effet) | O |
 | K.O. all Characters | N-004, N-015 | Tous les Personnages des deux camps | O |
@@ -137,6 +138,13 @@ la liste et le journal dit « à appliquer à la main ». Test : aucune carte de
 | Reveal the top card…, if … summon that card | N-019, N-022 | La carte révélée apparaît si la condition est remplie, sinon reste sur le deck [?] | O / ? |
 | Reveal …, the chosen card cannot attack during your opponent's next turn | N-013 | `cannotAttackTurn` = tour suivant | O |
 | Summon (up to) 1 … from your deck or trash (with its effects negated) | N-003, N-005 | Choix parmi les cartes qui conviennent ; « effects negated » : ni [Rush] ni capacités tant qu'elle reste en jeu | O |
+
+**Vérification contre le dossier de recherche (20/12/2026)** : chaque automatisation a été relue contre le dossier
+(sections tour, Chakra et Soutiens, combat, EX, glossaire, 22 cartes, zones d'ombre, règles de The Lookout). Tout concorde,
+après trois corrections : dégâts effacés en **fin de tour** (Démo) et non au Refresh (sans effet sur le jeu actuel) ;
+[Recovery] pendant son tour devenue un réglage (`recoveryOwnTurnOnly`) ; carte révélée sans place laissée sur le deck.
+**Désaccord de données restant** : la condition de N-003 (Naruto EX) est « 1 Personnage + 1 Personnage de 10+ POW » dans
+`data/cards.json`, « 2 Personnages de 10+ POW » dans le dossier (exburst.dev) ; le moteur suit `data/cards.json` (chantier C).
 
 **Choix faits par le moteur là où rien n'est écrit** (à corriger avec le livret)
 
@@ -165,8 +173,9 @@ la liste et le journal dit « à appliquer à la main ». Test : aucune carte de
 | `drawPerTurn` | 2 | D C |
 | `firstTurnAttack` | `false` | D C |
 | `characterLimit` / `supportLimit` | 5 / 5 | C / O |
-| `damageClearsAt` | début du tour (Refresh) | C |
+| `damageClearsAt` | fin du tour (`endOfTurn`) | D |
 | `recoveryFromTurn` | 2 (tour du joueur) | O, transcription incertaine |
+| `recoveryOwnTurnOnly` | `true` (« If it is your second turn… » ; le livret communautaire dit « à tout moment ») | ? |
 | `supportFromHand` | son tour, `yourMain` et `quick` | C |
 | `supportFromFieldCharacter` | `false` | ? |
 | `exUsesSummonCard` | `false` | C |

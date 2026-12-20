@@ -35,6 +35,8 @@ export interface RulesConfig {
   damageClearsAt: 'refresh' | 'endOfTurn' | 'never';
   /** [Recovery] du Leader : à partir de ce tour du joueur (1 = son premier tour). */
   recoveryFromTurn: number;
+  /** [Recovery] seulement pendant son propre tour (« If it is your second turn… ») ; le livret communautaire dit « à tout moment ». */
+  recoveryOwnTurnOnly: boolean;
   /** Soutien activé depuis la main : seulement pendant son tour, avec ces moments. */
   supportFromHand: { ownTurnOnly: boolean; timings: SupportTiming[] };
   /** Un Personnage déjà en jeu peut-il activer son Soutien ? */
@@ -64,8 +66,9 @@ export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
   supportLimit: 5,
   chakraCount: 5,
   normalSummonsPerTurn: 1,
-  damageClearsAt: 'refresh',
+  damageClearsAt: 'endOfTurn',
   recoveryFromTurn: 2,
+  recoveryOwnTurnOnly: true,
   supportFromHand: { ownTurnOnly: true, timings: ['yourMain', 'quick'] },
   supportFromFieldCharacter: false,
   exUsesSummonCard: false,
@@ -89,8 +92,9 @@ export const RULES_RELIABILITY: Readonly<Record<keyof RulesConfig, Reliability>>
   supportLimit: 'O',
   chakraCount: 'O',
   normalSummonsPerTurn: 'O',
-  damageClearsAt: 'C',
+  damageClearsAt: 'D',
   recoveryFromTurn: 'O',
+  recoveryOwnTurnOnly: '?',
   supportFromHand: 'C',
   supportFromFieldCharacter: '?',
   exUsesSummonCard: 'C',

@@ -301,15 +301,16 @@ it('vie : compteur du Leader ; à 0 la partie se termine en mode assisté', () =
   assert.equal(a.gameOver?.winner, 'p1');
 });
 
-it('dégâts : K.O. à HP atteints (mode assisté), effacés au Refresh', () => {
+it('dégâts : K.O. à HP atteints (mode assisté), effacés en fin de tour', () => {
   let s = soloGame({ assisted: true });
   const uid = inHand(s, 'p1');
   const hp = E.cardDef(s.cards[uid].cardId).hp;
   s = apply(s, { type: 'normalSummon', player: 'p1', uid });
   s = apply(s, { type: 'setDamage', uid, value: hp - 1 });
   assert.equal(E.remainingHp(s, uid), 1);
-  s = apply(s, { type: 'endTurn', player: 'p1' }, { type: 'endTurn', player: 'p2' });
-  assert.equal(s.cards[uid].damage, 0, 'dégâts effacés au Refresh');
+  s = apply(s, { type: 'endTurn', player: 'p1' });
+  assert.equal(s.cards[uid].damage, 0, 'dégâts effacés à la fin du tour (dossier : Démo)');
+  s = apply(s, { type: 'endTurn', player: 'p2' });
   s = apply(s, { type: 'setDamage', uid, value: hp });
   assert.ok(zones(s, 'p1').trash.includes(uid));
   assert.ok(!zones(s, 'p1').characters.includes(uid));
@@ -575,4 +576,19 @@ it('Koto Amatsukami : annule Rasengan, puis Chakra bloqués ([Recovery] refusée
   assert.equal(s.players.p2.chakraLockUntil, 4);
   s = apply(s, { type: 'endTurn', player: 'p1' });
   assert.ok(refused(s, apply(s, { type: 'recovery', player: 'p2' })));
+});
+
+it('règles du dossier : [Recovery] pendant son tour (réglable), carte révélée sans place laissée sur le deck', () => {
+  let s = board({ advance: 3 });
+  assert.equal(s.turn.activePlayer, 'p2');
+  assert.ok(refused(s, apply(s, { type: 'recovery', player: 'p1' })), 'pas pendant le tour adverse');
+  const libre = apply(s, { type: 'setSettings', settings: { rules: { recoveryOwnTurnOnly: false } } });
+  assert.ok(!refused(libre, apply(libre, { type: 'recovery', player: 'p1' })), 'règle communautaire « à tout moment »');
+
+  let t = board({ p2: { characters: ['N-019', 'N-013', 'N-016', 'N-017', 'N-020'] }, advance: 3 });
+  t = put(t, 'p2', 'N-010', 'deck', 0);
+  const karin = zones(t, 'p2').deck[0];
+  t = apply(t, { type: 'declareAttack', player: 'p2', attacker: uidOf(t, 'p2', 'N-019', 'characters'), target: leaderOf(t, 'p1') });
+  assert.equal(zones(t, 'p2').deck[0], karin, '5 Personnages : Karin reste sur le deck');
+  assert.equal(t.players.p1.life, 13);
 });
