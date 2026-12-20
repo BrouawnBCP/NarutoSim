@@ -144,6 +144,9 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   écran `choixLibre` quand aucune partie Libre n'est en cours. Le chantier B peut reprendre ce fichier à son compte (style, disposition).
 - [D → A / B] En Duel, l'état local de `Table.tsx` (attaque, panneau « Riposte ! ») n'est vu que par l'attaquant : le défenseur ne peut pas
   riposter depuis son écran tant que l'attaque n'est pas dans l'état du moteur (`state.battle`, voir [B → A]).
+  Correctif provisoire (20/12, D) : en ligne, l'attaquant ne voit plus les Soutiens adverses (pas de panneau chez lui, l'attaque se
+  résout ; le défenseur peut annuler et riposter à la main) et « Voir le deck » est retiré du menu du deck adverse. Session moteur lancée
+  pour l'automatisation des règles et `state.battle`.
 - [A → D] Nouvelles formes d'état et d'actions (`GameState.chain`, `players[p].life`, plus de DON!! ni de cartes de Vie) :
   `net/` et `legacy-op/game/replay.ts` seront à adapter au moment de brancher la salle sur le nouveau moteur.
 - [A → utilisateur] **Deux sessions du chantier A ont tourné en même temps** le 19/12. La seconde n'a rien écrasé (protection contre les fichiers modifiés), mais elle a créé par erreur `src/game/legacy/` (10 fichiers vides) : ~~dossier à supprimer~~ supprimé le 20/12. Elle avait écrit sa propre variante du moteur, avec en plus du combat DMG/POW/HP (`declareAttack` / `resolveAttack` / `cancelAttack`), la chaîne de Soutiens LIFO (`activateSupport` / `resolveSupport`, vérification des moments yourMain / opponentAttack / supportActivated / quick), l'apparition des EX (`summonEx`) et 28 tests ; elle est gardée dans la discussion de cette session (archive `moteur-naruto-variante-B.tar.gz`) pour reprendre ces parties dans le moteur en place si tu le souhaites.

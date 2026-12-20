@@ -205,7 +205,11 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     act({ type: 'setRested', uid: attaquant, rested: true });
     const a = { attaquant, cible };
     setChoisie(attaquant);
-    if (ripostes(a).some((r) => r.jouable)) setAttaque(a);
+    // En ligne, les Soutiens du défenseur sont cachés à l'attaquant : pas de panneau « Riposte ! » chez lui,
+    // l'attaque se résout (le défenseur peut annuler et riposter à la main). La vraie riposte partagée
+    // viendra de state.battle (chantier A).
+    const defenseurAilleurs = !!enLigne && carte(cible)?.owner !== MOI;
+    if (!defenseurAilleurs && ripostes(a).some((r) => r.jouable)) setAttaque(a);
     else resoudre(a);
   };
 
@@ -395,7 +399,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       { libelle: 'Piocher 2', action: () => act({ type: 'draw', player: p, count: 2 }) },
       { libelle: 'Mélanger', action: () => act({ type: 'shuffle', zone: { player: p, zone: 'deck' }, seed: newSeed() }) },
       { libelle: 'Défausser la carte du dessus', action: () => act({ type: 'mill', player: p, count: 1 }) },
-      { libelle: 'Voir le deck', action: () => setPile({ joueur: p, zone: 'deck' }) },
+      // En ligne, le deck adverse reste secret.
+      ...(enLigne && p !== MOI ? [] : [{ libelle: 'Voir le deck', action: () => setPile({ joueur: p, zone: 'deck' }) }]),
     ]);
 
   const menuDefausse = (p: PlayerId) => (e: { clientX: number; clientY: number; preventDefault: () => void }) =>
@@ -973,6 +978,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     const cible = carte(attaque.cible);
     if (!cible) return null;
     const defenseur = cible.owner;
+    // Jamais les Soutiens de l'adversaire à l'écran en ligne (voir declarer).
+    if (enLigne && defenseur !== MOI) return null;
     const at = findCardLocation(state, attaque.cible);
     const surLeader = at?.zone === 'leader';
     const a = def(attaque.attaquant);
