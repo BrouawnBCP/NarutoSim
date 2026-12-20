@@ -42,4 +42,11 @@ export default defineConfig({
   plugins: [react(), cartesLocales()],
   // Chemins depuis la racine : les pages ont leur propre adresse (voir ui/pageHistory.ts).
   base: '/',
+  // API des comptes (chantier D) : en développement, servie par « npx wrangler dev --port 8787 ».
+  // L'en-tête Origin (celui de Vite) est retiré : le Worker n'accepte que sa propre origine.
+  server: {
+    proxy: {
+      '/api': { target: 'http://localhost:8787', configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')) },
+    },
+  },
 });

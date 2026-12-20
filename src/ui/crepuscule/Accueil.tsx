@@ -7,7 +7,7 @@ import { clac, clacValider, prechargerSons } from './sons';
 
 export const FOND_ACCUEIL = 'linear-gradient(180deg,#3b2f57 0%,#6d5584 38%,#b58aa3 66%,#e9b493 86%,#f3c99b 100%)';
 
-export type ModeId = 'duel' | 'dojo' | 'libre' | 'decks' | 'lecon';
+export type ModeId = 'duel' | 'classe' | 'dojo' | 'libre' | 'decks' | 'lecon' | 'profil';
 
 export interface Mode {
   id: ModeId;
@@ -18,10 +18,12 @@ export interface Mode {
 
 export const MODES: readonly Mode[] = [
   { id: 'duel', big: 'Duel', sub: 'En ligne', desc: 'Affronte un ami avec ton deck, en direct.' },
+  { id: 'classe', big: 'Classé', sub: 'Ranked', desc: 'File d’attente classée : gagne pour faire monter ta cote.' },
   { id: 'dojo', big: 'Dojo', sub: "Contre l'IA", desc: "Entraîne-toi contre l'ordinateur." },
   { id: 'libre', big: 'Libre', sub: 'Les deux camps', desc: 'Joue les deux côtés, règles auto ou bac à sable.' },
   { id: 'decks', big: 'Decks', sub: 'Construire', desc: 'Compose et enregistre tes decks de 50 cartes.' },
   { id: 'lecon', big: 'Leçon', sub: 'Tutoriel', desc: 'Apprends les règles pas à pas.' },
+  { id: 'profil', big: 'Profil', sub: 'Compte', desc: 'Ton compte, ton historique de parties et le classement.' },
 ];
 
 const fichier = cardsFile as unknown as { cards: unknown[]; decks: unknown[] };

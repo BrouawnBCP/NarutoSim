@@ -12,3 +12,4 @@ Thumbs.db
 
 # Images de cartes locales (droits Bandai) : jamais dans le dépôt public
 public/cartes/
+.wrangler/

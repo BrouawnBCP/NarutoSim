@@ -1,11 +1,25 @@
-// Déploiement Cloudflare (Workers, fichiers statiques) : le site est reconstruit à chaque push.
+// Déploiement Cloudflare (Workers) : le site est reconstruit à chaque push.
 // Variables de build (Cloudflare → projet → Settings → Build → Variables and secrets, jamais ici) :
-// VITE_CARTES_URL (images des cartes), plus tard VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY.
+// VITE_CARTES_URL (images des cartes).
+// Le Worker (worker/index.ts) sert l'API des comptes sous /api/* et les fichiers du site pour le reste.
+// Base D1 « narutosimu » : schéma dans migrations/ (npx wrangler d1 migrations apply narutosimu --remote).
+// L'identifiant de la base n'est pas un secret (il ne sert qu'avec un jeton du compte Cloudflare).
 {
   "name": "narutosimu",
+  "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "narutosimu",
+      "database_id": "afe268c1-5a50-4f1c-8f86-514d4fbf323e",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
