@@ -5,20 +5,24 @@
 // demande que l'adversaire accepte ou refuse. Une coupure laisse RECONNECT_MS pour revenir (même code).
 // Pas de comptes pour l'instant : on partage un code de salle ou un lien d'invitation.
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { GameAction } from '../game/actions';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { newSeed, type GameAction } from '../game/actions';
+import { demoDecks, demoLockedDeck } from '../game/catalog';
+import { createInitialState } from '../game/reducer';
 import { createSession, dispatch, type Session } from '../game/history';
 import type { GameState, PlayerId } from '../game/types';
 import { AideClavier, BandeauBas, BandeauEncre, DecorAccueil, EventailDos, FOND_ACCUEIL } from '../ui/crepuscule/Accueil';
 import { Scene } from '../ui/crepuscule/Scene';
-import { nouvellePartie, Table } from '../ui/crepuscule/Table';
+import { couleurCarte, defDe, nomAffiche } from '../ui/crepuscule/cartes';
+import { Table } from '../ui/crepuscule/Table';
 import { Parchemin } from '../ui/crepuscule/Visuels';
 import { useReconnect, type Reconnecting } from './reconnect';
 import { Room, roomFromUrl, roomUrl, type RoomHandlers } from './room';
 import { RECONNECT_MS } from './session';
 
-/** Messages du Duel : gestes de l'invité, état officiel de l'hôte, départ volontaire. */
+/** Messages du Duel : deck choisi par l'invité, ses gestes, état officiel de l'hôte, départ volontaire. */
 export type DuelMessage =
+  | { kind: 'deck'; deckId: string }
   | { kind: 'actions'; actions: GameAction[] }
   | { kind: 'state'; state: GameState }
   | { kind: 'leave' };
@@ -31,12 +35,23 @@ type Etape =
   | { type: 'partie' }
   | { type: 'fin'; message: string };
 
-/** Partie neuve de l'hôte : decks de démo (Naruto pour l'hôte, Sasuke pour l'invité). */
-function partieDuel(): Session {
-  let s = nouvellePartie();
-  s = dispatch(s, { type: 'setName', player: 'p1', name: 'Hôte' });
-  s = dispatch(s, { type: 'setName', player: 'p2', name: 'Invité' });
+/** Partie neuve de l'hôte : chaque joueur avec le deck qu'il a choisi, avant-partie prête pour les dés. */
+function partieDuel(deckHote: string, deckInvite: string): Session {
+  const initial = createInitialState({ p1: 'Hôte', p2: 'Invité' });
+  let s = createSession({ ...initial, settings: { ...initial.settings, assisted: false } });
+  for (const [player, deckId] of [['p1', deckHote], ['p2', deckInvite]] as const) {
+    const locked = demoLockedDeck(deckId, newSeed());
+    if (locked) s = dispatch(s, { type: 'lockDeck', player, locked });
+  }
   return createSession(s.state);
+}
+
+/** Deck choisi, gardé d'une partie à l'autre sur cet ordinateur. */
+const CLE_DECK = 'narutosimu.deck';
+function deckRetenu(): string {
+  const id = localStorage.getItem(CLE_DECK);
+  const decks = demoDecks();
+  return decks.find((d) => d.id === id)?.id ?? decks[0]?.id ?? '';
 }
 
 /** Partie en cours gardée dans l'onglet : après un F5, on retrouve la table et on se reconnecte. */
@@ -87,6 +102,13 @@ export function Duel({ accueil }: { accueil: () => void }) {
   const [coupure, setCoupure] = useState<Reconnecting | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [copie, setCopie] = useState(false);
+  const [deck, setDeckBrut] = useState(deckRetenu);
+  const deckRef = useRef(deck);
+  deckRef.current = deck;
+  const setDeck = (id: string) => {
+    localStorage.setItem(CLE_DECK, id);
+    setDeckBrut(id);
+  };
   const room = useRef<Room<DuelMessage> | null>(null);
   const sessionRef = useRef<Session | null>(null);
   sessionRef.current = session;
@@ -113,10 +135,10 @@ export function Duel({ accueil }: { accueil: () => void }) {
     },
     onPeerConnected: () => {
       setErreur(null);
-      if (moiRef.current === 'p1') {
-        // Première arrivée : nouvelle partie ; retour après coupure : on renvoie l'état en cours.
-        publier(sessionRef.current ?? partieDuel());
-      }
+      // Retour après coupure : l'hôte renvoie l'état en cours. Première arrivée : l'invité annonce son deck,
+      // l'hôte crée la partie en le recevant.
+      if (moiRef.current === 'p1' && sessionRef.current) publier(sessionRef.current);
+      if (moiRef.current === 'p2' && !sessionRef.current) room.current?.send({ kind: 'deck', deckId: deckRef.current });
       setEtape({ type: 'partie' });
     },
     onMessage: (msg) => {
@@ -124,6 +146,8 @@ export function Duel({ accueil }: { accueil: () => void }) {
         const s = { state: msg.state, past: [] };
         sessionRef.current = s;
         setSession(s);
+      } else if (msg.kind === 'deck' && moiRef.current === 'p1') {
+        if (!sessionRef.current) publier(partieDuel(deckRef.current, msg.deckId));
       } else if (msg.kind === 'actions' && moiRef.current === 'p1') {
         appliquer(msg.actions);
       } else if (msg.kind === 'leave') {
@@ -208,7 +232,7 @@ export function Duel({ accueil }: { accueil: () => void }) {
       setSession(s);
       setEtape({ type: 'partie' });
       setCoupure({ me: sauve.me, code: sauve.code, token: sauve.token, until: Date.now() + RECONNECT_MS, claim: false });
-    } else if (code) rejoindre(code);
+    } else if (code) setEtape({ type: 'saisie' });
     return () => room.current?.close(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -258,16 +282,20 @@ export function Duel({ accueil }: { accueil: () => void }) {
             <>
               <div style={{ fontSize: 28, color: 'var(--encre-rouge)' }}>Affronte un ami</div>
               <div style={{ fontSize: 13, lineHeight: 1.5 }}>
-                Crée une salle et envoie le lien à ton adversaire, ou entre le code qu'il t'a donné. Decks de démo : Naruto pour l'hôte, Sasuke pour
-                l'invité.
+                Choisis ton deck, puis crée une salle et envoie le lien à ton adversaire, ou entre le code qu'il t'a donné.
               </div>
+              <ChoixDeck deck={deck} setDeck={setDeck} />
               <div style={{ display: 'flex', gap: 12 }}>
                 <button style={bouton(true)} onClick={creer}>Créer une salle</button>
                 <button style={bouton(false)} onClick={() => setEtape({ type: 'saisie' })}>Rejoindre</button>
               </div>
             </>
           )}
-          {etape.type === 'saisie' && <Saisie rejoindre={rejoindre} retour={() => setEtape({ type: 'choix' })} />}
+          {etape.type === 'saisie' && (
+            <Saisie initial={invitation.current ?? ''} rejoindre={rejoindre} retour={() => setEtape({ type: 'choix' })}>
+              <ChoixDeck deck={deck} setDeck={setDeck} />
+            </Saisie>
+          )}
           {etape.type === 'attente' && (
             <>
               <div style={{ fontSize: 28, color: 'var(--encre-rouge)' }}>Salle {etape.code}</div>
@@ -312,8 +340,8 @@ export function Duel({ accueil }: { accueil: () => void }) {
   );
 }
 
-function Saisie({ rejoindre, retour }: { rejoindre: (code: string) => void; retour: () => void }) {
-  const [code, setCode] = useState('');
+function Saisie({ initial, rejoindre, retour, children }: { initial: string; rejoindre: (code: string) => void; retour: () => void; children: ReactNode }) {
+  const [code, setCode] = useState(initial);
   const propre = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   return (
     <form
@@ -331,11 +359,49 @@ function Saisie({ rejoindre, retour }: { rejoindre: (code: string) => void; reto
         placeholder="Code de la salle"
         style={{ font: 'inherit', fontSize: 20, padding: '8px 12px', borderRadius: 8, border: '2px solid #6b3a2a', textTransform: 'uppercase' }}
       />
+      {children}
       <div style={{ display: 'flex', gap: 12 }}>
         <button type="submit" style={bouton(true)} disabled={!propre}>Rejoindre</button>
         <button type="button" style={bouton(false)} onClick={retour}>Retour</button>
       </div>
     </form>
+  );
+}
+
+/** Decks proposés (decks de démo pour l'instant ; les decks construits viendront du chantier C). */
+function ChoixDeck({ deck, setDeck }: { deck: string; setDeck: (id: string) => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ fontSize: 12 }}>Ton deck</div>
+      <div role="radiogroup" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {demoDecks().map((d) => {
+          const leader = defDe(d.leader);
+          const choisi = d.id === deck;
+          const total = Object.values(d.cards).reduce((a, n) => a + n, 0);
+          return (
+            <button
+              key={d.id}
+              type="button"
+              role="radio"
+              aria-checked={choisi}
+              onClick={() => setDeck(d.id)}
+              style={{
+                font: 'inherit', cursor: 'pointer', textAlign: 'left', padding: '8px 12px', borderRadius: 8, minWidth: 180,
+                border: `3px solid ${choisi ? '#d8541c' : 'rgba(107,58,42,.35)'}`,
+                background: choisi ? 'rgba(240,138,44,.15)' : 'transparent', color: '#3a2218',
+                display: 'flex', alignItems: 'center', gap: 10,
+              }}
+            >
+              <span style={{ width: 14, height: 40, borderRadius: 4, background: couleurCarte(leader), flex: 'none' }} />
+              <span>
+                <span style={{ display: 'block', fontSize: 15 }}>{nomAffiche(leader)}</span>
+                <span style={{ display: 'block', fontSize: 11, opacity: 0.75 }}>{d.name} · {total} cartes</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
