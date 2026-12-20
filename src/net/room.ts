@@ -15,7 +15,8 @@ import type { ActionEnvelope } from '../legacy-op/game/actions';
 import type { GameState, PlayerId } from '../legacy-op/game/types';
 import type { ReplayData, ReplaySummary } from '../legacy-op/game/replay';
 
-const ID_PREFIX = 'opsimu-';
+/** Préfixe des salles sur le serveur PeerJS public (distinct d'OPSimu : pas de collision de codes). */
+const ID_PREFIX = 'narutosimu-';
 /** Signal de vie : fréquence d'envoi, et silence au-delà duquel l'adversaire est considéré parti. */
 const BEAT_MS = 3000;
 const SILENCE_MS = 12000;
@@ -28,10 +29,11 @@ export type RoomMessage =
   /** Départ volontaire (bouton « Quitter ») : inutile d'attendre le retour de ce joueur. */
   | { kind: 'leave' };
 
-export interface RoomHandlers {
+/** `M` : messages échangés (par défaut ceux de l'ancien moteur One Piece, encore compilé). */
+export interface RoomHandlers<M = RoomMessage> {
   onOpen: (roomCode: string, me: PlayerId) => void;
   onPeerConnected: () => void;
-  onMessage: (msg: RoomMessage) => void;
+  onMessage: (msg: M) => void;
   onClose: () => void;
   /** `type` : catégorie d'erreur PeerJS (« network », « peer-unavailable »…). */
   onError: (message: string, type?: string) => void;
@@ -44,7 +46,7 @@ const errorType = (err: unknown) => (err as { type?: string } | null)?.type;
 
 const newToken = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-/** Paramètre d'adresse d'une invitation : https://opsimu.opsimu.workers.dev/?salle=<code> */
+/** Paramètre d'adresse d'une invitation : https://narutosimu.opsimu.workers.dev/?salle=<code> */
 const INVITE_PARAM = 'salle';
 
 export const roomUrl = (code: string): string => `${location.origin}/?${INVITE_PARAM}=${code}`;
@@ -54,7 +56,7 @@ export function roomFromUrl(): string | null {
   return code || null;
 }
 
-export class Room {
+export class Room<M = RoomMessage> {
   private peer: Peer;
   private conn: DataConnection | null = null;
   private closed = false;
@@ -75,9 +77,9 @@ export class Room {
    * est imposé par la file d'attente (les deux joueurs le reçoivent). `guest` : à la reprise
    * d'une partie, seul l'invité qui a ce jeton est accepté.
    */
-  static host(handlers: RoomHandlers, fixedCode?: string, guest?: string): Room {
+  static host<M = RoomMessage>(handlers: RoomHandlers<M>, fixedCode?: string, guest?: string): Room<M> {
     const code = fixedCode?.toUpperCase() ?? Math.random().toString(36).slice(2, 8).toUpperCase();
-    const room = new Room(new Peer(ID_PREFIX + code), 'p1', guest);
+    const room = new Room<M>(new Peer(ID_PREFIX + code), 'p1', guest);
     room.peer.on('open', () => !room.closed && handlers.onOpen(code, 'p1'));
     room.peer.on('connection', (conn) => {
       const token = (conn.metadata as { token?: string } | undefined)?.token;
@@ -97,8 +99,8 @@ export class Room {
   }
 
   /** Rejoint la salle d'un autre joueur à partir de son code. */
-  static join(code: string, handlers: RoomHandlers, token: string = newToken()): Room {
-    const room = new Room(new Peer(), 'p2', token);
+  static join<M = RoomMessage>(code: string, handlers: RoomHandlers<M>, token: string = newToken()): Room<M> {
+    const room = new Room<M>(new Peer(), 'p2', token);
     room.peer.on('open', () => {
       if (room.closed || room.conn) return; // Réouverture après une coupure de la signalisation.
       handlers.onOpen(code.toUpperCase(), 'p2');
@@ -108,7 +110,7 @@ export class Room {
     return room;
   }
 
-  private watchPeer(handlers: RoomHandlers): void {
+  private watchPeer(handlers: RoomHandlers<M>): void {
     this.peer.on('error', (err) => !this.closed && handlers.onError(String(err), errorType(err)));
     // Liaison avec le serveur de mise en relation perdue : rétablie pour que l'adversaire puisse revenir.
     this.peer.on('disconnected', () => {
@@ -118,7 +120,7 @@ export class Room {
     });
   }
 
-  private attach(conn: DataConnection, handlers: RoomHandlers): void {
+  private attach(conn: DataConnection, handlers: RoomHandlers<M>): void {
     const previous = this.conn;
     this.conn = conn;
     previous?.close();
@@ -148,13 +150,13 @@ export class Room {
       if (!current()) return;
       lastSeen = Date.now();
       if ((data as { kind: string }).kind === 'beat') beats = true;
-      else handlers.onMessage(data as RoomMessage);
+      else handlers.onMessage(data as M);
     });
     conn.on('close', lost);
     conn.on('error', (err) => current() && handlers.onError(String(err), errorType(err)));
   }
 
-  send(msg: RoomMessage): void {
+  send(msg: M): void {
     this.conn?.send(msg);
   }
 

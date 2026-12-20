@@ -28,9 +28,19 @@ import { Dos, Parchemin, Recto, TexteEffet } from './Visuels';
 
 export const FOND_TABLE = 'linear-gradient(180deg,#2a2140 0%,#4a3a62 40%,#7a5a78 75%,#9c7078 100%)';
 
-/** Joueur du bas (toi) et joueur du haut (adversaire). */
-const MOI: PlayerId = 'p1';
-const LUI: PlayerId = 'p2';
+/** Libre : joueur du bas (toi) et joueur du haut (adversaire). En Duel, `enLigne.moi` décide (voir Plateau). */
+const MOI_LIBRE: PlayerId = 'p1';
+const LUI_LIBRE: PlayerId = 'p2';
+
+/**
+ * Duel en ligne (chantier D, src/net/Duel.tsx) : ton côté de la table, et les gestes envoyés à l'hôte
+ * au lieu d'être appliqués ici. « Annuler » devient une demande à l'adversaire.
+ */
+export interface EnLigne {
+  moi: PlayerId;
+  envoyer: (actions: GameAction[]) => void;
+  demanderAnnulation: () => void;
+}
 
 const DECK_MOI = 'demo-naruto';
 const DECK_LUI = 'demo-sasuke';
@@ -40,7 +50,7 @@ export function nouvellePartie(): Session {
   let state = createInitialState({ p1: 'Toi', p2: 'Adversaire' });
   state = { ...state, settings: { ...state.settings, assisted: false } };
   let session = createSession(state);
-  for (const [player, deckId] of [[MOI, DECK_MOI], [LUI, DECK_LUI]] as const) {
+  for (const [player, deckId] of [[MOI_LIBRE, DECK_MOI], [LUI_LIBRE, DECK_LUI]] as const) {
     const locked = demoLockedDeck(deckId, newSeed());
     if (locked) session = dispatch(session, { type: 'lockDeck', player, locked });
   }
@@ -117,16 +127,28 @@ function angles(n: number, de: number, a: number, exact?: number[]): number[] {
 
 // ---------------------------------------------------------------------------------------------
 
-export function Table({ session, setSession, accueil }: { session: Session; setSession: (f: (s: Session) => Session) => void; accueil: () => void }) {
+interface ProprietesTable {
+  session: Session;
+  setSession: (f: (s: Session) => Session) => void;
+  accueil: () => void;
+  enLigne?: EnLigne;
+  /** Calque posé sur la table (Duel : demande d'annulation, coupure). */
+  children?: ReactNode;
+}
+
+export function Table({ children, ...p }: ProprietesTable) {
   return (
     <Scene fond={FOND_TABLE}>
-      <Plateau session={session} setSession={setSession} accueil={accueil} />
+      <Plateau {...p} />
+      {children}
     </Scene>
   );
 }
 
-function Plateau({ session, setSession, accueil }: { session: Session; setSession: (f: (s: Session) => Session) => void; accueil: () => void }) {
+function Plateau({ session, setSession, accueil, enLigne }: Omit<ProprietesTable, 'children'>) {
   const state = session.state;
+  const MOI = enLigne?.moi ?? MOI_LIBRE;
+  const LUI = enLigne ? opponentOf(enLigne.moi) : LUI_LIBRE;
   const { versScene } = useScene();
   const [choisie, setChoisie] = useState<string | null>(null);
   const [survol, setSurvol] = useState<string | null>(null);
@@ -146,8 +168,8 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
   const departs = useRef(new Map<string, { x: number; y: number }>());
   useAnimationsCartes(racine, calque, state, departs);
 
-  const act = (...actions: GameAction[]) => setSession((s) => actions.reduce((acc, a) => dispatch(acc, a), s));
-  const annuler = () => setSession((s) => undo(s));
+  const act = (...actions: GameAction[]) => (enLigne ? enLigne.envoyer(actions) : setSession((s) => actions.reduce((acc, a) => dispatch(acc, a), s)));
+  const annuler = () => (enLigne ? enLigne.demanderAnnulation() : setSession((s) => undo(s)));
 
   const carte = (uid: string | undefined) => (uid ? state.cards[uid] : undefined);
   const def = (uid: string | undefined) => defDe(carte(uid)?.cardId);
@@ -398,7 +420,7 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
         ? { libelle: 'Aperçu : grande carte', action: () => setApercu('carte') }
         : { libelle: 'Aperçu : fiche texte', action: () => setApercu('texte') },
       'sep',
-      { libelle: 'Nouvelle partie', action: () => { setAttaque(null); setChoisie(null); setSession(() => nouvellePartie()); } },
+      ...(enLigne ? [] : [{ libelle: 'Nouvelle partie', action: () => { setAttaque(null); setChoisie(null); setSession(() => nouvellePartie()); } }]),
       { libelle: "Retour à l'accueil", action: accueil },
     ]);
 
@@ -1019,14 +1041,20 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
           },
         },
       ];
+      // En ligne, seul l'hôte lance (un seul tirage).
+      if (enLigne && MOI !== 'p1') {
+        boutons = [];
+        texte = <>{texte} L'adversaire lance les dés…</>;
+      }
     } else if (!lobby.startingPlayer) {
       const g = lobby.dice.first;
       titre = `${nom(g)} : ${Math.max(lobby.dice.p1, lobby.dice.p2)} !`;
-      texte = `Dés : Toi ${lobby.dice.p1} · Adversaire ${lobby.dice.p2}. ${g === MOI ? 'Tu choisis' : "L'adversaire choisit"} qui commence.`;
+      texte = `Dés : Toi ${lobby.dice[MOI]} · Adversaire ${lobby.dice[LUI]}. ${g === MOI ? 'Tu choisis' : "L'adversaire choisit"} qui commence.`;
       boutons = [
         { libelle: g === MOI ? 'Je commence' : "L'adversaire commence", principal: true, action: () => act({ type: 'chooseFirst', player: g, first: g }) },
         { libelle: g === MOI ? "L'adversaire commence" : 'Tu commences', action: () => act({ type: 'chooseFirst', player: g, first: opponentOf(g) }) },
       ];
+      if (enLigne && g !== MOI) boutons = [];
     } else {
       const second = ([MOI, LUI] as PlayerId[]).find((p) => !lobby.mulligan?.[p] && mayMulligan(state, p)) ?? opponentOf(lobby.startingPlayer);
       titre = 'Mulligan ?';
@@ -1040,6 +1068,12 @@ function Plateau({ session, setSession, accueil }: { session: Session; setSessio
         { libelle: 'Garder', principal: true, action: () => act({ type: 'mulligan', player: second, redraw: false, seed: newSeed() }) },
         { libelle: 'Nouvelle main', action: () => act({ type: 'mulligan', player: second, redraw: true, seed: newSeed() }) },
       ];
+      // En ligne, la main de l'adversaire reste cachée : on attend sa décision.
+      if (enLigne && second !== MOI) {
+        boutons = [];
+        cartesMain = [];
+        texte = <>{nom(lobby.startingPlayer)} {lobby.startingPlayer === MOI ? 'commences' : 'commence'}. L'adversaire décide de garder sa main ou d'en piocher une nouvelle…</>;
+      }
     }
     // Main du mulligan en cartes : 84 × 118, éventail léger ; clic = détail (panneau de gauche).
     const pasMain = 92;

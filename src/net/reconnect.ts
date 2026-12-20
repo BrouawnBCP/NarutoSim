@@ -3,7 +3,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { PlayerId } from '../legacy-op/game/types';
-import { NETWORK_ERRORS, Room, type RoomHandlers } from './room';
+import { NETWORK_ERRORS, Room, type RoomHandlers, type RoomMessage } from './room';
 
 const RETRY_MS = 2000;
 /** Durée maximale d'une tentative : l'invité réessaie vite, l'hôte rafraîchit sa salle de temps en temps. */
@@ -24,17 +24,17 @@ export interface Reconnecting {
   claim: boolean;
 }
 
-export interface ReconnectHandlers {
+export interface ReconnectHandlers<M = RoomMessage> {
   /** Adversaire retrouvé : `room` est la nouvelle connexion, désormais suivie par `app`. */
-  onBack: (room: Room) => void;
+  onBack: (room: Room<M>) => void;
   /** Délai écoulé ; `opponentGone` : l'absence est bien celle de l'adversaire. */
   onGiveUp: (opponentGone: boolean) => void;
 }
 
-export function useReconnect(
+export function useReconnect<M = RoomMessage>(
   target: Reconnecting | null,
-  app: () => RoomHandlers,
-  handlers: ReconnectHandlers,
+  app: () => RoomHandlers<M>,
+  handlers: ReconnectHandlers<M>,
 ): void {
   const ref = useRef({ app, handlers });
   ref.current = { app, handlers };
@@ -43,7 +43,7 @@ export function useReconnect(
     if (!target) return;
     const { me, code, token, until, claim } = target;
     let over = false;
-    let room: Room | null = null;
+    let room: Room<M> | null = null;
     let live = false;
     /** Depuis quand notre accès au serveur de mise en relation fonctionne. */
     let onlineSince: number | null = null;
@@ -63,7 +63,7 @@ export function useReconnect(
       const again = () => {
         if (!over && retry === undefined) retry = setTimeout(attempt, RETRY_MS);
       };
-      const wrapped: RoomHandlers = {
+      const wrapped: RoomHandlers<M> = {
         onOpen: () => {
           opened = true;
           onlineSince ??= Date.now();
@@ -90,7 +90,7 @@ export function useReconnect(
           again();
         },
       };
-      const attemptRoom = me === 'p1' ? Room.host(wrapped, code, token) : Room.join(code, wrapped, token);
+      const attemptRoom = me === 'p1' ? Room.host<M>(wrapped, code, token) : Room.join<M>(code, wrapped, token);
       room = attemptRoom;
       timeout = setTimeout(() => {
         if (!opened) onlineSince = null;
