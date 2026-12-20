@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "supportTimings": {
     "yourMain": "During Your Main",
     "opponentAttack": "During Your Opponent's Attack",
@@ -72,7 +72,7 @@
       "text": [
         "Cannot be summoned normally.",
         "[Rush]",
-        "[On Summon] Summon up to 1 [Naruto Uzumaki] from your deck or trash with its effects negated."
+        "[On Summon] Summon up to 1 card with the same name as this card from your deck or trash with its effects negated."
       ],
       "notes": "Condition : 2 Personnages de 10+ POW (exburst.dev, choix de l'utilisateur le 20/12/2026) ; d'autres sources disent 1 Personnage + 1 de 10+ POW."
     },
@@ -117,8 +117,9 @@
       "summonRequirements": "Place 1 of your Characters with 10 or more power in your trash.",
       "text": [
         "Cannot be summoned normally.",
-        "[On Summon] Summon 1 non-EX [Naruto Uzumaki], [Jiraiya], or [Minato Namikaze] Character from your trash."
-      ]
+        "[On Summon] Summon up to 1 [Jiraiya] Character from your deck or trash."
+      ],
+      "notes": "Version Jump Festa 2027 (20/12/2026, narutotcgcards.com) ; version Gen Con 2026 : \"[On Summon] Summon 1 non-EX [Naruto Uzumaki], [Jiraiya], or [Minato Namikaze] Character from your trash.\""
     },
     {
       "id": "N-006",
@@ -215,18 +216,15 @@
       "rarity": "C",
       "supportCost": null,
       "dmg": 2,
-      "pow": 5,
-      "hp": 8,
+      "pow": 7,
+      "hp": 7,
       "traits": [
         "Special",
         "Hidden Leaf Village",
         "Team 10"
       ],
       "deck": "demo-naruto",
-      "text": [
-        "[Activate: Main] [Once Per Turn] If you have [Shikamaru Nara] and [Choji Akimichi] on your field, this Character, [Shikamaru Nara] and [Choji Akimichi] gain [Rush] and +5 power/+1 damage during this turn."
-      ],
-      "notes": "Stats : 2/5/8 sur l'image du site officiel, 2/7/7 sur exburst.dev."
+      "notes": "Version Jump Festa 2027 (20/12/2026, exburst.dev et narutotcgcards.com) : 2/7/7 sans effet. Version Gen Con 2026 : {\"pow\": 5, \"hp\": 8, \"text\": [\"[Activate: Main] [Once Per Turn] If you have [Shikamaru Nara] and [Choji Akimichi] on your field, this Character, [Shikamaru Nara] and [Choji Akimichi] gain [Rush] and +5 power/+1 damage during this turn.\"]}"
     },
     {
       "id": "N-018",
@@ -320,7 +318,7 @@
       "type": "EX Character",
       "color": "blue",
       "rarity": "SR",
-      "dmg": 3,
+      "dmg": 4,
       "pow": 10,
       "hp": 11,
       "traits": [
@@ -330,12 +328,13 @@
         "The Taka"
       ],
       "deck": "demo-sasuke",
-      "summonRequirements": "Place 1 of your Characters and 1 of your {The Taka} type Characters in your trash.",
+      "summonRequirements": "Place 2 of your Characters in your trash.",
       "text": [
         "Cannot be summoned normally.",
         "[Rush]",
-        "[On Summon] Choose 1 Character: K.O. the chosen card."
-      ]
+        "[On Summon] Choose 1 Leader or Character: The chosen card cannot attack during your opponent's next turn."
+      ],
+      "notes": "Version Jump Festa 2027 (20/12/2026, narutotcgcards.com) ; version Gen Con 2026 : {\"dmg\": 3, \"summonRequirements\": \"Place 1 of your Characters and 1 of your {The Taka} type Characters in your trash.\", \"onSummon\": \"[On Summon] Choose 1 Character: K.O. the chosen card.\"}"
     },
     {
       "id": "N-015",
@@ -377,8 +376,9 @@
       "support": {
         "name": "Koto Amatsukami",
         "timing": "supportActivated",
-        "text": "Negate that card. Then, from this turn until the end of your next turn's End Phase, you cannot turn your CHAKRA face-up."
-      }
+        "text": "Negate that card. Then, reduce your life by 1."
+      },
+      "notes": "Version Jump Festa 2027 (20/12/2026, narutotcgcards.com) ; version Gen Con 2026 : \"Negate that card. Then, from this turn until the end of your next turn's End Phase, you cannot turn your CHAKRA face-up.\""
     },
     {
       "id": "N-017",
@@ -410,16 +410,14 @@
       "rarity": "C",
       "supportCost": null,
       "dmg": 2,
-      "pow": 9,
+      "pow": 7,
       "hp": 7,
       "traits": [
         "Special",
         "The Taka"
       ],
       "deck": "demo-sasuke",
-      "text": [
-        "[When Attacking] Reveal the top card of your deck, and if the revealed card is [Sasuke Uchiha], or {The Taka} type card other than an EX Character, summon that card."
-      ]
+      "notes": "Version Jump Festa 2027 (20/12/2026, exburst.dev et narutotcgcards.com) : 2/7/7 sans effet. Version Gen Con 2026 : {\"pow\": 9, \"hp\": 7, \"text\": [\"[When Attacking] Reveal the top card of your deck, and if the revealed card is [Sasuke Uchiha], or {The Taka} type card other than an EX Character, summon that card.\"]}"
     },
     {
       "id": "N-020",
@@ -462,8 +460,9 @@
       "support": {
         "name": "Water Transformation Jutsu",
         "timing": "quick",
-        "text": "Choose 1 Character: Summon this card, and the chosen card will not be affected by your opponent's Support effects during this turn."
-      }
+        "text": "Summon this card. Then, look at the top card of your deck and place it on the top or bottom of your deck."
+      },
+      "notes": "Version Jump Festa 2027 (20/12/2026, narutotcgcards.com) ; version Gen Con 2026 : \"Choose 1 Character: Summon this card, and the chosen card will not be affected by your opponent's Support effects during this turn.\""
     },
     {
       "id": "N-022",

@@ -42,6 +42,27 @@ await build({
 });
 const E = await import(pathToFileURL(bundle).href);
 
+// Versions Gen Con 2026 de cartes changées à la Jump Festa 2027 : leurs formules restent automatisées
+// (futures cartes), on les teste avec ces copies ajoutées au catalogue des tests.
+const FILE = JSON.parse(readFileSync(join(root, 'data', 'cards.json'), 'utf8'));
+const GENCON = [
+  { id: 'GC-011', name: 'Ino Yamanaka', type: 'Character', dmg: 2, pow: 5, hp: 8, traits: ['Special', 'Hidden Leaf Village', 'Team 10'],
+    text: ['[Activate: Main] [Once Per Turn] If you have [Shikamaru Nara] and [Choji Akimichi] on your field, this Character, [Shikamaru Nara] and [Choji Akimichi] gain [Rush] and +5 power/+1 damage during this turn.'] },
+  { id: 'GC-019', name: 'Jugo', type: 'Character', dmg: 2, pow: 9, hp: 7, traits: ['Special', 'The Taka'],
+    text: ['[When Attacking] Reveal the top card of your deck, and if the revealed card is [Sasuke Uchiha], or {The Taka} type card other than an EX Character, summon that card.'] },
+  { id: 'GC-016', name: 'Shisui Uchiha', type: 'Character', supportCost: 1, dmg: 1, pow: 5, hp: 6, traits: ['Illusion', 'Uchiha Clan', 'Hidden Leaf Village'],
+    support: { name: 'Koto Amatsukami', timing: 'supportActivated', text: "Negate that card. Then, from this turn until the end of your next turn's End Phase, you cannot turn your CHAKRA face-up." } },
+  { id: 'GC-021', name: 'Suigetsu Hozuki', type: 'Character', supportCost: 1, dmg: 1, pow: 5, hp: 5, traits: ['Water', 'The Taka'],
+    support: { name: 'Water Transformation Jutsu', timing: 'quick', text: "Choose 1 Character: Summon this card, and the chosen card will not be affected by your opponent's Support effects during this turn." } },
+];
+E.setCatalog([...FILE.cards, ...GENCON], FILE.decks);
+/** Remplace la carte imprimée d'un exemplaire (pour jouer une version Gen Con). */
+const retag = (s, uid, cardId) => {
+  const t = structuredClone(s);
+  t.cards[uid].cardId = cardId;
+  return t;
+};
+
 const only = process.argv.slice(2).join(' ').toLowerCase();
 const it = (name, fn) => (!only || name.toLowerCase().includes(only) ? test(name, fn) : undefined);
 
@@ -377,14 +398,16 @@ it('mots-clés : tous les textes des decks de démo sont automatisés', () => {
   assert.ok(E.cardRules('N-003').rush && E.cardRules('N-003').cannotNormalSummon);
   assert.equal(E.cardRules('N-007').rushAtPower, 10);
   assert.ok(E.cardRules('N-012').abilities[0].once);
-  assert.deepEqual(E.cardRules('N-014').requirements, [{ count: 1, trait: undefined, minPower: undefined }, { count: 1, trait: 'The Taka', minPower: undefined }]);
+  assert.deepEqual(E.cardRules('N-014').requirements, [{ count: 2, trait: undefined, minPower: undefined }]);
+  assert.deepEqual(E.cardRules('N-003').requirements, [{ count: 2, trait: undefined, minPower: 10 }]);
+  assert.equal(E.cardRules('N-011').abilities.length + E.cardRules('N-019').abilities.length, 0, 'Ino et Jugo sans effet (Jump Festa 2027)');
+  for (const id of GENCON.map((c) => c.id)) assert.deepEqual(E.cardRules(id).manual, [], `${id} : reste à la main`);
   assert.equal(E.cardRules('N-002').support.choose.max, 1);
   assert.ok(E.cardRules('N-001').hasRecovery);
   // Une formule inconnue est signalée, pas ignorée.
   E.setCatalog([{ id: 'X-1', name: 'Test', type: 'Character', text: ['[On Summon] Do something new.'] }]);
   assert.deepEqual(E.cardRules('X-1').manual, ['Do something new.']);
-  const file = JSON.parse(readFileSync(join(root, 'data', 'cards.json'), 'utf8'));
-  E.setCatalog(file.cards, file.decks);
+  E.setCatalog([...FILE.cards, ...GENCON], FILE.decks);
 });
 
 it('attaque : Leader adverse touché du DMG, attaquant incliné ; pas pendant son premier tour', () => {
@@ -469,12 +492,13 @@ it('Soutiens : Shikamaru interrompt l\'attaque, Karin apparaît et rend 2 Vies',
   assert.equal(k.players.p2.life, 15, '15 + 2 − 2');
 });
 
-it('Soutiens : Rasengan depuis la main K.O. tout, sauf le Personnage protégé par Suigetsu', () => {
+it('Soutiens : Rasengan depuis la main K.O. tout, sauf le Personnage protégé (Suigetsu Gen Con)', () => {
   let s = board({ p1: { characters: ['N-007'] }, p2: { characters: ['N-013', 'N-019'], support: ['N-021'] } });
   s = put(s, 'p1', 'N-004', 'hand');
   const naruto = uidOf(s, 'p1', 'N-004', 'hand');
   const itachi = uidOf(s, 'p2', 'N-013', 'characters');
   const sui = zones(s, 'p2').support[0];
+  s = retag(s, sui, 'GC-021');
   assert.ok(refused(s, apply(s, { type: 'activateSupport', player: 'p1', uid: naruto, targets: [itachi] })), 'Rasengan ne choisit pas');
   s = apply(s, { type: 'activateSupport', player: 'p1', uid: naruto });
   assert.deepEqual(s.window, { player: 'p2', kind: 'support' });
@@ -540,9 +564,10 @@ it('EX : [Summon Requirements], [Rush], [On Summon] Naruto depuis la défausse, 
   assert.equal(s.players.p2.life, 12, '[Rush] : attaque le tour de son arrivée, DMG 3');
 });
 
-it('Ino : [Once Per Turn] avec Shikamaru et Choji, +5 POW / +1 DMG et [Rush]', () => {
+it('Ino (Gen Con) : [Once Per Turn] avec Shikamaru et Choji, +5 POW / +1 DMG et [Rush]', () => {
   let s = board({ p1: { characters: ['N-011', 'N-008', 'N-002'] } });
   const ino = uidOf(s, 'p1', 'N-011', 'characters');
+  s = retag(s, ino, 'GC-011');
   s = apply(s, { type: 'activateAbility', player: 'p1', uid: ino });
   assert.equal(E.currentPower(s, ino), 10);
   assert.ok(refused(s, apply(s, { type: 'activateAbility', player: 'p1', uid: ino })));
@@ -550,11 +575,12 @@ it('Ino : [Once Per Turn] avec Shikamaru et Choji, +5 POW / +1 DMG et [Rush]', (
   assert.equal(s.players.p2.life, 12);
 });
 
-it('[When Attacking] Jugo révèle Karin et la fait apparaître ; [On Summon] Itachi bloque une attaque', () => {
+it('[When Attacking] Jugo (Gen Con) révèle Karin et la fait apparaître ; [On Summon] Itachi bloque une attaque', () => {
   let s = board({ p2: { characters: ['N-019'] }, advance: 3 });
+  s = retag(s, uidOf(s, 'p2', 'N-019', 'characters'), 'GC-019');
   s = put(s, 'p2', 'N-010', 'deck', 0);
   const karin = zones(s, 'p2').deck[0];
-  s = apply(s, { type: 'declareAttack', player: 'p2', attacker: uidOf(s, 'p2', 'N-019', 'characters'), target: leaderOf(s, 'p1') });
+  s = apply(s, { type: 'declareAttack', player: 'p2', attacker: uidOf(s, 'p2', 'GC-019', 'characters'), target: leaderOf(s, 'p1') });
   assert.ok(zones(s, 'p2').characters.includes(karin));
   assert.equal(s.players.p1.life, 13);
 
@@ -568,10 +594,11 @@ it('[When Attacking] Jugo révèle Karin et la fait apparaître ; [On Summon] It
   assert.ok(refused(t, apply(t, { type: 'declareAttack', player: 'p1', attacker: leaderOf(t, 'p1'), target: leaderOf(t, 'p2') })));
 });
 
-it('Koto Amatsukami : annule Rasengan, puis Chakra bloqués ([Recovery] refusée)', () => {
+it('Koto Amatsukami (Gen Con) : annule Rasengan, puis Chakra bloqués ([Recovery] refusée)', () => {
   let s = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-016'] } });
   s = put(s, 'p1', 'N-004', 'hand');
   const naruto = uidOf(s, 'p1', 'N-004', 'hand');
+  s = retag(s, zones(s, 'p2').support[0], 'GC-016');
   s = apply(s, { type: 'activateSupport', player: 'p1', uid: naruto });
   s = apply(s, { type: 'activateSupport', player: 'p2', uid: zones(s, 'p2').support[0] }, { type: 'passResponse', player: 'p1' });
   assert.equal(zones(s, 'p1').characters.length, 1, 'Rasengan annulé');
@@ -588,9 +615,66 @@ it('règles du dossier : [Recovery] pendant son tour (réglable), carte révél�
   assert.ok(!refused(libre, apply(libre, { type: 'recovery', player: 'p1' })), 'règle communautaire « à tout moment »');
 
   let t = board({ p2: { characters: ['N-019', 'N-013', 'N-016', 'N-017', 'N-020'] }, advance: 3 });
+  t = retag(t, uidOf(t, 'p2', 'N-019', 'characters'), 'GC-019');
   t = put(t, 'p2', 'N-010', 'deck', 0);
   const karin = zones(t, 'p2').deck[0];
-  t = apply(t, { type: 'declareAttack', player: 'p2', attacker: uidOf(t, 'p2', 'N-019', 'characters'), target: leaderOf(t, 'p1') });
+  t = apply(t, { type: 'declareAttack', player: 'p2', attacker: uidOf(t, 'p2', 'GC-019', 'characters'), target: leaderOf(t, 'p1') });
   assert.equal(zones(t, 'p2').deck[0], karin, '5 Personnages : Karin reste sur le deck');
   assert.equal(t.players.p1.life, 13);
+});
+
+// ---------- Versions Jump Festa 2027 (changements du 19/12/2026) ----------
+
+it('Jump Festa 2027 : Shisui annule puis Vie −1 ; Suigetsu apparaît et range la carte du dessus', () => {
+  let s = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-016'] } });
+  s = put(s, 'p1', 'N-004', 'hand');
+  s = apply(s, { type: 'activateSupport', player: 'p1', uid: uidOf(s, 'p1', 'N-004', 'hand') });
+  s = apply(s, { type: 'activateSupport', player: 'p2', uid: zones(s, 'p2').support[0] }, { type: 'passResponse', player: 'p1' });
+  assert.equal(zones(s, 'p1').characters.length, 1, 'Rasengan annulé');
+  assert.equal(s.players.p2.life, 14);
+  assert.equal(s.players.p2.chakraLockUntil, undefined, 'plus de blocage des Chakra');
+
+  let t = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-021'] } });
+  const sui = zones(t, 'p2').support[0];
+  t = apply(t, { type: 'declareAttack', player: 'p1', attacker: uidOf(t, 'p1', 'N-007', 'characters'), target: leaderOf(t, 'p2') });
+  assert.ok(refused(t, apply(t, { type: 'activateSupport', player: 'p2', uid: sui, targets: [leaderOf(t, 'p1')] })), 'plus de cible');
+  t = apply(t, { type: 'activateSupport', player: 'p2', uid: sui }, { type: 'passResponse', player: 'p1' });
+  assert.ok(zones(t, 'p2').characters.includes(sui));
+  const top = zones(t, 'p2').deck[0];
+  assert.deepEqual(t.pending[0].candidates, [top]);
+  t = apply(t, { type: 'chooseCards', player: 'p2', uids: [top] });
+  assert.equal(zones(t, 'p2').deck.at(-1), top, 'carte du dessus placée sous le deck');
+  assert.equal(t.players.p2.life, 13, "l'attaque reprend après le choix");
+});
+
+it('Jump Festa 2027 : Sasuke EX (2 Personnages quelconques, DMG 4, bloque une attaque) ; Gamabunta cherche Jiraiya', () => {
+  let s = board({ p2: { characters: ['N-013', 'N-020'] }, advance: 3 });
+  s = put(s, 'p2', 'N-014', 'hand');
+  const ex = uidOf(s, 'p2', 'N-014', 'hand');
+  s = apply(s, { type: 'summonEx', player: 'p2', uid: ex, sacrifices: zones(s, 'p2').characters.slice() });
+  assert.deepEqual(zones(s, 'p2').characters, [ex]);
+  s = apply(s, { type: 'chooseCards', player: 'p2', uids: [leaderOf(s, 'p1')] });
+  s = apply(s, { type: 'declareAttack', player: 'p2', attacker: ex, target: leaderOf(s, 'p1') });
+  assert.equal(s.players.p1.life, 11, '[Rush], DMG 4');
+  s = apply(s, { type: 'endTurn', player: 'p2' });
+  assert.ok(refused(s, apply(s, { type: 'declareAttack', player: 'p1', attacker: leaderOf(s, 'p1'), target: leaderOf(s, 'p2') })));
+
+  let g = board({ p1: { characters: ['N-002'] } });
+  const choji = uidOf(g, 'p1', 'N-002', 'characters');
+  g = put(g, 'p1', 'N-005', 'hand');
+  g = apply(g, { type: 'setPowerModifier', uid: choji, value: 3 }, { type: 'summonEx', player: 'p1', uid: uidOf(g, 'p1', 'N-005', 'hand'), sacrifices: [choji] });
+  const cands = g.pending[0].candidates;
+  assert.ok(cands.length > 0 && cands.every((u) => g.cards[u].cardId === 'N-006'), 'seulement des Jiraiya (deck ou défausse)');
+  assert.equal(g.pending[0].min, 0, '« up to 1 »');
+  g = apply(g, { type: 'chooseCards', player: 'p1', uids: [cands[0]] });
+  assert.ok(zones(g, 'p1').characters.includes(cands[0]));
+});
+
+it('Naruto EX : « same name as this card » ne propose que des Naruto Uzumaki', () => {
+  let s = board({ p1: { characters: ['N-002', 'N-008'] } });
+  s = put(s, 'p1', 'N-003', 'hand');
+  for (const u of zones(s, 'p1').characters) s = apply(s, { type: 'setPowerModifier', uid: u, value: 5 });
+  s = apply(s, { type: 'summonEx', player: 'p1', uid: uidOf(s, 'p1', 'N-003', 'hand'), sacrifices: zones(s, 'p1').characters.slice() });
+  assert.ok(s.pending[0].candidates.length > 0);
+  assert.ok(s.pending[0].candidates.every((u) => E.cardDef(s.cards[u].cardId).name === 'Naruto Uzumaki'));
 });

@@ -104,11 +104,11 @@ la liste et le journal dit « à appliquer à la main ». Test : aucune carte de
 
 | Mot-clé | Cartes | Traitement | Fiabilité |
 | --- | --- | --- | --- |
-| [Rush] | N-003, N-014 (imprimé), N-007, N-011 (gagné) | Règle : attaque possible le tour de l'arrivée | O |
+| [Rush] | N-003, N-014 (imprimé), N-007 (gagné) | Règle : attaque possible le tour de l'arrivée | O |
 | [On Summon] | N-003, N-005, N-013, N-014, N-022 | Déclenché à toute apparition (normale, EX, par effet) sauf effets annulés ; cibles choisies à la résolution (`state.pending`, `chooseCards`) | O (texte) |
-| [When Attacking] | N-019 | Déclenché à la déclaration, avant la fenêtre de riposte | O |
-| [Activate: Main] | N-001, N-012, N-011 | Action `activateAbility` : son tour, phase principale, rien en cours ; coût payé ; cibles dans l'action | O |
-| [Once Per Turn] | N-012, N-011 | `usedOnce.activateMain` = numéro du tour | O |
+| [When Attacking] | aucune depuis la Jump Festa (Jugo Gen Con) | Déclenché à la déclaration, avant la fenêtre de riposte | O |
+| [Activate: Main] | N-001, N-012 | Action `activateAbility` : son tour, phase principale, rien en cours ; coût payé ; cibles dans l'action | O |
+| [Once Per Turn] | N-012 | `usedOnce.activateMain` = numéro du tour | O |
 | [Your Turn] | N-007 | Condition « pendant ton tour » (Minato : [Rush] à 10 POW ou plus) | O |
 | [Recovery] | N-001, N-012 | Action `recovery` (règle, section 6) ; bloquée par Koto Amatsukami | O |
 | [SUPPORT] + moment | 15 Personnages | Action `activateSupport` (section 6) ; moments yourMain / opponentAttack / supportActivated / quick | O / C |
@@ -128,16 +128,19 @@ la liste et le journal dit « à appliquer à la main ». Test : aucune carte de
 | Negate that card | N-009, N-016 | Annule le maillon auquel il répond (défaussé sans effet) | O |
 | K.O. all Characters | N-004, N-015 | Tous les Personnages des deux camps | O |
 | K.O. the chosen card(s) | N-006, N-014, N-017, N-018 | Défausse | O |
-| you gain N Life / reduce your life by N | N-010 / N-009 | Compteur de Vie ; plafond : réglage `lifeCapAtStart` | O / ? |
+| you gain N Life / reduce your life by N | N-010 / N-009, N-016 | Compteur de Vie ; plafond : réglage `lifeCapAtStart` | O / ? |
 | Return the chosen card to the owner's hand | N-020 | Retour en main (attaque sans suite si c'était l'attaquant) | O |
 | power is doubled / gets +N power during this turn | N-002 / N-001 | `powerModifier`, remis à 0 en fin de tour | O |
-| +N power/+N damage, gain [Rush] (si [A] et [B] en jeu) | N-011 | POW, DMG et [Rush] pour le tour ; le premier exemplaire de chaque nom | O |
-| not affected by your opponent's Support effects during this turn | N-021 | `shield` : ignore les effets des Soutiens adverses (K.O., renvoi, bonus) | O |
-| you cannot turn your CHAKRA face-up (jusqu'à la fin de ton prochain tour) | N-016 | `chakraLockUntil` : `recovery` et `flipChakra` face visible refusés | O |
+| +N power/+N damage, gain [Rush] (si [A] et [B] en jeu) | Ino Gen Con (plus utilisé) | POW, DMG et [Rush] pour le tour ; le premier exemplaire de chaque nom | O |
+| not affected by your opponent's Support effects during this turn | Suigetsu Gen Con (plus utilisé) | `shield` : ignore les effets des Soutiens adverses (K.O., renvoi, bonus) | O |
+| you cannot turn your CHAKRA face-up (jusqu'à la fin de ton prochain tour) | Shisui Gen Con (plus utilisé) | `chakraLockUntil` : `recovery` et `flipChakra` face visible refusés | O |
 | Draw N / place N card from your hand on the top of your deck | N-012 | Pioche puis choix (`pending`) | O |
-| Reveal the top card…, if … summon that card | N-019, N-022 | La carte révélée apparaît si la condition est remplie, sinon reste sur le deck [?] | O / ? |
+| Reveal the top card…, if … summon that card | N-022 (Jugo Gen Con) | La carte révélée apparaît si la condition est remplie, sinon reste sur le deck [?] | O / ? |
 | Reveal …, the chosen card cannot attack during your opponent's next turn | N-013 | `cannotAttackTurn` = tour suivant | O |
-| Summon (up to) 1 … from your deck or trash (with its effects negated) | N-003, N-005 | Choix parmi les cartes qui conviennent ; « effects negated » : ni [Rush] ni capacités tant qu'elle reste en jeu | O |
+| The chosen card cannot attack during your opponent's next turn (sans révélation) | N-014 | Idem | O |
+| look at the top card of your deck and place it on the top or bottom of your deck | N-021 | Choix (`pending`) : la carte du dessus, à choisir pour la mettre dessous | O |
+| card with the same name as this card | N-003 | Condition : même nom que la carte source | O |
+| Summon (up to) 1 … from your deck or trash (with its effects negated) | N-003, N-005 (Jiraiya, deck ou défausse) | Choix parmi les cartes qui conviennent ; « effects negated » : ni [Rush] ni capacités tant qu'elle reste en jeu | O |
 
 **Vérification contre le dossier de recherche (20/12/2026)** : chaque automatisation a été relue contre le dossier
 (sections tour, Chakra et Soutiens, combat, EX, glossaire, 22 cartes, zones d'ombre, règles de The Lookout). Tout concorde,
@@ -145,6 +148,17 @@ après trois corrections : dégâts effacés en **fin de tour** (Démo) et non a
 [Recovery] pendant son tour devenue un réglage (`recoveryOwnTurnOnly`) ; carte révélée sans place laissée sur le deck.
 **N-003 (Naruto EX)** : condition tranchée par l'utilisateur le 20/12 : « 2 Personnages de 10+ POW » (dossier, exburst.dev),
 texte corrigé dans `data/cards.json`.
+
+**Changements de cartes de la Jump Festa 2027 (19/12/2026)**, appliqués dans `data/cards.json` le 20/12 (anciens textes dans
+`notes`) ; sources : exburst.dev et narutotcgcards.com (cartes « sample », pas de page officielle Bandai) :
+- N-011 Ino et N-019 Jugo : 2 / 7 / 7, sans effet.
+- N-005 Gamabunta : [On Summon] « Summon up to 1 [Jiraiya] Character from your deck or trash. »
+- N-014 Sasuke EX : DMG 4 ; « Place 2 of your Characters in your trash. » ; [On Summon] « Choose 1 Leader or Character: The chosen card cannot attack during your opponent's next turn. »
+- N-016 Shisui : « Negate that card. Then, reduce your life by 1. »
+- N-021 Suigetsu : « Summon this card. Then, look at the top card of your deck and place it on the top or bottom of your deck. »
+- N-003 : texte officiel « Summon up to 1 card with the same name as this card… » (même effet).
+Les formules des anciennes versions (Ino, Jugo, Shisui, Suigetsu) restent automatisées et testées (cartes `GC-…` des tests).
+Numérotation : exburst.dev donne N-010 = Hinata et N-018 = Karin, l'inverse de `data/cards.json` (non changé : les images sont rangées par numéro).
 
 **Choix faits par le moteur là où rien n'est écrit** (à corriger avec le livret)
 

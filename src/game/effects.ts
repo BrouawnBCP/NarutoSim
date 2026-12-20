@@ -41,6 +41,8 @@ export interface Cond {
   names: string[];
   traits: string[];
   nonEx: boolean;
+  /** « card with the same name as this card ». */
+  sameName?: boolean;
 }
 
 export type Op =
@@ -59,12 +61,15 @@ export type Op =
   | { k: 'draw'; n: number }
   | { k: 'putBack'; n: number }
   | { k: 'reveal'; cond: Cond; then: 'summon' | 'noAttackChosen' }
+  | { k: 'noAttackChosen' }
+  | { k: 'lookTop' }
   | { k: 'summonFrom'; zones: ZoneId[]; cond: Cond; max: number; optional: boolean; negated: boolean }
   | { k: 'teamUp'; names: string[]; pow: number; dmg: number }
   | { k: 'manual'; text: string }
   // Suites internes d'un choix en attente.
   | { k: '_summonChosen'; negated: boolean }
-  | { k: '_toDeckTop' };
+  | { k: '_toDeckTop' }
+  | { k: '_toDeckBottom' };
 
 export interface Effect {
   text: string;
@@ -110,6 +115,7 @@ function parseCond(text: string): Cond {
     names: [...text.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]),
     traits: [...text.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]),
     nonEx: /non-EX|other than an EX/i.test(text),
+    sameName: /same name as this card/i.test(text) || undefined,
   };
 }
 
@@ -128,11 +134,13 @@ const PHRASES: [RegExp, (m: RegExpExecArray) => Op][] = [
   [/from this turn until the end of your next turn's End Phase, you cannot turn your CHAKRA face-up/iy, () => ({ k: 'chakraLock' })],
   [/The chosen card gets \+(\d+) power during this turn/iy, (m) => ({ k: 'powChosen', n: +m[1] })],
   [/Draw (\d+) cards?/iy, (m) => ({ k: 'draw', n: +m[1] })],
+  [/look at the top card of your deck and place it on the top or bottom of your deck/iy, () => ({ k: 'lookTop' })],
   [/place (\d+) cards? from your hand on the top of your deck/iy, (m) => ({ k: 'putBack', n: +m[1] })],
   [
     /Reveal the top card of your deck, and if the revealed card (?:is|has) (.+?), (summon that card|the chosen card cannot attack during your opponent's next turn)/iy,
     (m) => ({ k: 'reveal', cond: parseCond(m[1]), then: /^summon/i.test(m[2]) ? 'summon' : 'noAttackChosen' }),
   ],
+  [/the chosen card cannot attack during your opponent's next turn/iy, () => ({ k: 'noAttackChosen' })],
   [
     /Summon (up to )?(\d+) (.+?) from your (deck or trash|trash|deck)( with its effects negated)?(?=\.|$)/iy,
     (m) => ({
@@ -226,7 +234,7 @@ function analyse(def: CardDef): CardRules {
       body = body.slice(m[0].length);
     }
     rules.keywords.push(...kws);
-    if (/^Cannot be summoned normally\.?$/i.test(body)) {
+    if (/^(This card )?cannot be summoned normally\.?$/i.test(body)) {
       rules.cannotNormalSummon = true;
       rules.keywords.push('Cannot be summoned normally');
       continue;
@@ -289,9 +297,10 @@ export function cardRules(cardId: string): CardRules {
 
 // ---------- Requêtes ----------
 
-export function matches(def: CardDef | undefined, cond: Cond): boolean {
+export function matches(def: CardDef | undefined, cond: Cond, sourceName?: string): boolean {
   if (!def || !isCharacter(def)) return false;
   if (cond.nonEx && isEx(def)) return false;
+  if (cond.sameName) return def.name === sourceName;
   if (!cond.names.length && !cond.traits.length) return true;
   return cond.names.includes(def.name) || (def.traits ?? []).some((t) => cond.traits.includes(t));
 }
@@ -419,6 +428,15 @@ export function fireTrigger(state: GameState, uid: string, trigger: Trigger): vo
   }
 }
 
+/** « cannot attack during your opponent's next turn ». */
+function noAttack(state: GameState, me: PlayerId, uids: string[]): void {
+  const turn = state.turn.activePlayer === me ? state.turn.number + 1 : state.turn.number + 2;
+  for (const uid of uids) {
+    state.cards[uid].cannotAttackTurn = turn;
+    log(state, me, `${cardName(state, uid)} ne pourra pas attaquer au prochain tour adverse`);
+  }
+}
+
 function ask(state: GameState, choice: PendingChoice): void {
   state.pending = [...(state.pending ?? []), choice];
 }
@@ -516,16 +534,30 @@ export function runOps(state: GameState, ops: readonly Op[], ctx: Ctx): void {
         log(state, me, `révèle ${name}${ok ? '' : ' (condition non remplie, la carte reste sur le deck)'}`);
         if (!ok) break;
         if (op.then === 'summon') summonCharacter(state, top);
-        else {
-          for (const uid of chosen()) {
-            state.cards[uid].cannotAttackTurn = turn + 1;
-            log(state, me, `${cardName(state, uid)} ne pourra pas attaquer au prochain tour adverse`);
-          }
-        }
+        else noAttack(state, me, chosen());
         break;
       }
+      case 'noAttackChosen':
+        noAttack(state, me, chosen());
+        break;
+      case 'lookTop': {
+        const top = state.players[me].zones.deck[0];
+        if (!top) break;
+        log(state, me, 'regarde la carte du dessus de son deck');
+        ask(state, {
+          player: me,
+          source: ctx.source,
+          prompt: 'Look at the top card of your deck: choose it to place it on the bottom (otherwise it stays on top).',
+          candidates: [top],
+          min: 0,
+          max: 1,
+          then: [{ k: '_toDeckBottom' }, ...ops.slice(i + 1)],
+        });
+        return;
+      }
       case 'summonFrom': {
-        const candidates = op.zones.flatMap((z) => state.players[me].zones[z]).filter((uid) => matches(cardDef(state.cards[uid].cardId), op.cond));
+        const sourceName = cardName(state, ctx.source);
+        const candidates = op.zones.flatMap((z) => state.players[me].zones[z]).filter((uid) => matches(cardDef(state.cards[uid].cardId), op.cond, sourceName));
         if (!candidates.length) {
           log(state, me, 'aucune carte à faire apparaître');
           break;
@@ -563,6 +595,10 @@ export function runOps(state: GameState, ops: readonly Op[], ctx: Ctx): void {
         break;
       case '_summonChosen':
         for (const uid of ctx.chosen) if (state.cards[uid]) summonCharacter(state, uid, { negated: op.negated });
+        break;
+      case '_toDeckBottom':
+        for (const uid of ctx.chosen) moveTo(state, uid, 'deck', false);
+        log(state, me, ctx.chosen.length ? 'place la carte du dessus sous son deck' : 'laisse la carte sur le dessus de son deck');
         break;
       case '_toDeckTop':
         for (const uid of ctx.chosen) moveTo(state, uid, 'deck', false, true);
