@@ -45,12 +45,12 @@ export interface EnLigne {
 const DECK_MOI = 'demo-naruto';
 const DECK_LUI = 'demo-sasuke';
 
-/** Nouvelle partie Libre : decks de démo verrouillés, avant-partie prête pour les dés. */
-export function nouvellePartie(): Session {
+/** Nouvelle partie Libre : decks choisis (src/ui/crepuscule/ChoixDeck.tsx) verrouillés, avant-partie prête pour les dés. */
+export function nouvellePartie(deckMoi: string = DECK_MOI, deckLui: string = DECK_LUI): Session {
   let state = createInitialState({ p1: 'Toi', p2: 'Adversaire' });
   state = { ...state, settings: { ...state.settings, assisted: false } };
   let session = createSession(state);
-  for (const [player, deckId] of [[MOI_LIBRE, DECK_MOI], [LUI_LIBRE, DECK_LUI]] as const) {
+  for (const [player, deckId] of [[MOI_LIBRE, deckMoi], [LUI_LIBRE, deckLui]] as const) {
     const locked = demoLockedDeck(deckId, newSeed());
     if (locked) session = dispatch(session, { type: 'lockDeck', player, locked });
   }
@@ -132,6 +132,8 @@ interface ProprietesTable {
   setSession: (f: (s: Session) => Session) => void;
   accueil: () => void;
   enLigne?: EnLigne;
+  /** Libre : « Nouvelle partie » ramène au choix des decks (sinon, mêmes decks de démo). */
+  nouvelle?: () => void;
   /** Calque posé sur la table (Duel : demande d'annulation, coupure). */
   children?: ReactNode;
 }
@@ -145,7 +147,7 @@ export function Table({ children, ...p }: ProprietesTable) {
   );
 }
 
-function Plateau({ session, setSession, accueil, enLigne }: Omit<ProprietesTable, 'children'>) {
+function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<ProprietesTable, 'children'>) {
   const state = session.state;
   const MOI = enLigne?.moi ?? MOI_LIBRE;
   const LUI = enLigne ? opponentOf(enLigne.moi) : LUI_LIBRE;
@@ -420,7 +422,7 @@ function Plateau({ session, setSession, accueil, enLigne }: Omit<ProprietesTable
         ? { libelle: 'Aperçu : grande carte', action: () => setApercu('carte') }
         : { libelle: 'Aperçu : fiche texte', action: () => setApercu('texte') },
       'sep',
-      ...(enLigne ? [] : [{ libelle: 'Nouvelle partie', action: () => { setAttaque(null); setChoisie(null); setSession(() => nouvellePartie()); } }]),
+      ...(enLigne ? [] : [{ libelle: 'Nouvelle partie', action: () => { setAttaque(null); setChoisie(null); if (nouvelle) nouvelle(); else setSession(() => nouvellePartie()); } }]),
       { libelle: "Retour à l'accueil", action: accueil },
     ]);
 

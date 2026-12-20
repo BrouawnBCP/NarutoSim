@@ -7,13 +7,13 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { newSeed, type GameAction } from '../game/actions';
-import { demoDecks, demoLockedDeck } from '../game/catalog';
+import { demoLockedDeck } from '../game/catalog';
 import { createInitialState } from '../game/reducer';
 import { createSession, dispatch, type Session } from '../game/history';
 import type { GameState, PlayerId } from '../game/types';
 import { AideClavier, BandeauBas, BandeauEncre, DecorAccueil, EventailDos, FOND_ACCUEIL } from '../ui/crepuscule/Accueil';
 import { Scene } from '../ui/crepuscule/Scene';
-import { couleurCarte, defDe, nomAffiche } from '../ui/crepuscule/cartes';
+import { ChoixDeck, deckRetenu, retenirDeck } from '../ui/crepuscule/ChoixDeck';
 import { Table } from '../ui/crepuscule/Table';
 import { Parchemin } from '../ui/crepuscule/Visuels';
 import { useReconnect, type Reconnecting } from './reconnect';
@@ -44,14 +44,6 @@ function partieDuel(deckHote: string, deckInvite: string): Session {
     if (locked) s = dispatch(s, { type: 'lockDeck', player, locked });
   }
   return createSession(s.state);
-}
-
-/** Deck choisi, gardé d'une partie à l'autre sur cet ordinateur. */
-const CLE_DECK = 'narutosimu.deck';
-function deckRetenu(): string {
-  const id = localStorage.getItem(CLE_DECK);
-  const decks = demoDecks();
-  return decks.find((d) => d.id === id)?.id ?? decks[0]?.id ?? '';
 }
 
 /** Partie en cours gardée dans l'onglet : après un F5, on retrouve la table et on se reconnecte. */
@@ -102,11 +94,11 @@ export function Duel({ accueil }: { accueil: () => void }) {
   const [coupure, setCoupure] = useState<Reconnecting | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [copie, setCopie] = useState(false);
-  const [deck, setDeckBrut] = useState(deckRetenu);
+  const [deck, setDeckBrut] = useState(() => deckRetenu('moi'));
   const deckRef = useRef(deck);
   deckRef.current = deck;
   const setDeck = (id: string) => {
-    localStorage.setItem(CLE_DECK, id);
+    retenirDeck('moi', id);
     setDeckBrut(id);
   };
   const room = useRef<Room<DuelMessage> | null>(null);
@@ -277,7 +269,7 @@ export function Duel({ accueil }: { accueil: () => void }) {
         <DecorAccueil />
         <EventailDos />
         <BandeauEncre titre="Duel" />
-        <Parchemin style={{ left: 120, top: 170, width: 560, zIndex: 5 }} papier={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Parchemin style={{ left: 100, top: 170, width: 680, zIndex: 5 }} papier={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {etape.type === 'choix' && (
             <>
               <div style={{ fontSize: 28, color: 'var(--encre-rouge)' }}>Affronte un ami</div>
@@ -365,43 +357,6 @@ function Saisie({ initial, rejoindre, retour, children }: { initial: string; rej
         <button type="button" style={bouton(false)} onClick={retour}>Retour</button>
       </div>
     </form>
-  );
-}
-
-/** Decks proposés (decks de démo pour l'instant ; les decks construits viendront du chantier C). */
-function ChoixDeck({ deck, setDeck }: { deck: string; setDeck: (id: string) => void }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ fontSize: 12 }}>Ton deck</div>
-      <div role="radiogroup" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        {demoDecks().map((d) => {
-          const leader = defDe(d.leader);
-          const choisi = d.id === deck;
-          const total = Object.values(d.cards).reduce((a, n) => a + n, 0);
-          return (
-            <button
-              key={d.id}
-              type="button"
-              role="radio"
-              aria-checked={choisi}
-              onClick={() => setDeck(d.id)}
-              style={{
-                font: 'inherit', cursor: 'pointer', textAlign: 'left', padding: '8px 12px', borderRadius: 8, minWidth: 180,
-                border: `3px solid ${choisi ? '#d8541c' : 'rgba(107,58,42,.35)'}`,
-                background: choisi ? 'rgba(240,138,44,.15)' : 'transparent', color: '#3a2218',
-                display: 'flex', alignItems: 'center', gap: 10,
-              }}
-            >
-              <span style={{ width: 14, height: 40, borderRadius: 4, background: couleurCarte(leader), flex: 'none' }} />
-              <span>
-                <span style={{ display: 'block', fontSize: 15 }}>{nomAffiche(leader)}</span>
-                <span style={{ display: 'block', fontSize: 11, opacity: 0.75 }}>{d.name} · {total} cartes</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 
