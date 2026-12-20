@@ -77,6 +77,8 @@ for (const [nom, niveaux] of [
   ['normal contre normal', { p1: 'normal', p2: 'normal' }],
   ['facile contre normal', { p1: 'facile', p2: 'normal' }],
   ['facile contre facile', { p1: 'facile', p2: 'facile' }],
+  ['difficile contre normal', { p1: 'difficile', p2: 'normal' }],
+  ['normal contre difficile', { p1: 'normal', p2: 'difficile' }],
 ]) {
   test(`IA : ${nom}, 6 parties jusqu'au bout sans refus`, () => {
     for (let seed = 1; seed <= 6; seed++) {
