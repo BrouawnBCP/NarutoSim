@@ -74,7 +74,8 @@ export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
   damageClearsAt: 'endOfTurn',
   recoveryFromTurn: 2,
   recoveryOwnTurnOnly: true,
-  supportFromHand: { ownTurnOnly: true, timings: ['yourMain', 'quick'] },
+  // Pendant son tour, la main répond aussi à un Soutien adverse (précision de l'utilisateur, 21/12).
+  supportFromHand: { ownTurnOnly: true, timings: ['yourMain', 'quick', 'supportActivated'] },
   supportFromFieldCharacter: false,
   exUsesSummonCard: false,
   deckOut: 'emptyDeck',

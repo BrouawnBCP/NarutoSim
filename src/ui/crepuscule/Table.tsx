@@ -337,6 +337,9 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       cible = { type: 'zone', joueur: to.player, zone: to.zone, index: to.index };
     }
     const { joueur, zone } = cible;
+    // Le Leader ne se déplace jamais (il ne fait qu'attaquer), rien ne remplace le Leader, et une carte
+    // ne va que dans les zones de son propriétaire : lâchée ailleurs, elle revient à sa place.
+    if (from.zone === 'leader' || zone === 'leader' || joueur !== from.player) return;
     if (from.player === joueur && from.zone === zone) {
       if (zone === 'hand') act({ type: 'reorderHand', player: joueur, uid, index: cible.index ?? zones(joueur).hand.length });
       else if (cible.index !== undefined && cible.index !== from.index) act({ type: 'moveCard', uid, to: { player: joueur, zone }, index: cible.index });

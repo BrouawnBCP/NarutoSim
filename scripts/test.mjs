@@ -436,6 +436,14 @@ it('attaque : Leader adverse touché du DMG, attaquant incliné ; pas pendant so
   assert.ok(refused(s, apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: leaderOf(s, 'p2') })), 'déjà incliné');
 });
 
+it('attaque : le Leader attaque le Leader adverse (DMG) et un Personnage incliné (POW)', () => {
+  let s = board({ p2: { characters: ['N-013'] } });
+  const chef = leaderOf(s, 'p1');
+  s = apply(s, { type: 'declareAttack', player: 'p1', attacker: chef, target: leaderOf(s, 'p2') });
+  assert.equal(s.players.p2.life, 15 - E.cardDef(s.cards[chef].cardId).dmg);
+  assert.ok(s.cards[chef].rested);
+});
+
 it('attaque : Personnage posé ce tour sans [Rush] refusé ; cible redressée refusée ; K.O. aux HP', () => {
   let s = board({ p1: { characters: ['N-007'] }, p2: { characters: ['N-013'] } });
   const fresh = put(s, 'p1', 'N-002', 'characters');
@@ -477,13 +485,28 @@ it('chaîne LIFO : Kakashi annule Sakura (Vie −2), puis les dégâts passent',
   const sakura = zones(s, 'p2').support[0];
   s = apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: leaderOf(s, 'p2') });
   s = apply(s, { type: 'activateSupport', player: 'p2', uid: sakura, targets: [minato] });
-  // Kakashi depuis la main serait refusé (supportActivated) ; depuis la Support Area, oui.
   s = apply(s, { type: 'activateSupport', player: 'p1', uid: kakashi });
   assert.equal(s.chain.length, 0, 'p2 ne peut plus répondre : la chaîne se résout');
   assert.equal(s.players.p1.life, 13);
   assert.ok(zones(s, 'p1').characters.includes(minato), 'Sakura annulée');
   assert.ok(zones(s, 'p2').trash.includes(sakura) && zones(s, 'p1').trash.includes(kakashi));
   assert.equal(s.players.p2.life, 13, 'Minato DMG 2');
+});
+
+it('Soutien depuis la main en réponse pendant son tour (Kakashi) ; refusé pendant le tour adverse', () => {
+  let s = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-020'] } });
+  s = put(s, 'p1', 'N-009', 'hand');
+  const minato = uidOf(s, 'p1', 'N-007', 'characters');
+  const kakashi = uidOf(s, 'p1', 'N-009', 'hand');
+  s = apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: leaderOf(s, 'p2') });
+  s = apply(s, { type: 'activateSupport', player: 'p2', uid: zones(s, 'p2').support[0], targets: [minato] });
+  assert.equal(s.window?.player, 'p1', 'fenêtre de réponse chez le joueur actif (main non vide)');
+  assert.equal(E.supportRefusal(s, 'p1', kakashi), null);
+  s = apply(s, { type: 'activateSupport', player: 'p1', uid: kakashi });
+  assert.ok(zones(s, 'p1').characters.includes(minato), 'Sakura annulée depuis la main');
+  let t = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-020'] }, advance: 3 });
+  t = put(t, 'p1', 'N-009', 'hand');
+  assert.match(E.supportRefusal(t, 'p1', uidOf(t, 'p1', 'N-009', 'hand')), /pendant ton tour|fenêtre/);
 });
 
 it('Soutiens : Shikamaru interrompt l\'attaque, Karin apparaît et rend 2 Vies', () => {

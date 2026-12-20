@@ -79,7 +79,8 @@ Aucun joueur n'attaque pendant son propre premier tour, même avec [Rush] [D][C]
 **Soutiens**
 - Un Soutien est une technique imprimée sur un Personnage : `[SUPPORT] <nom>`, un coût en Chakra et un moment [O].
 - Trois usages d'un tel Personnage : apparition normale, pose face cachée (embuscade), ou activation directe depuis la main [C].
-- Depuis la main : seulement pendant son propre tour, moments `yourMain` et `quick` [C].
+- Depuis la main : seulement pendant son propre tour, moments `yourMain`, `quick` et `supportActivated` (en réponse à un Soutien adverse
+  pendant son tour, précision de l'utilisateur le 21/12) [C].
 - Pendant le tour adverse : seulement depuis la Support Area, y compris `quick` [C].
 - Un Personnage déjà en jeu n'active pas son Soutien [?] (choix par défaut).
 - « Summon this card » : la carte entre en jeu comme Personnage sans utiliser la carte Apparition [O]. Sinon elle part à la défausse après résolution ou annulation [C].
@@ -200,7 +201,7 @@ Numérotation : exburst.dev donne N-010 = Hinata et N-018 = Karin, l'inverse de 
 | `damageClearsAt` | fin du tour (`endOfTurn`) | D |
 | `recoveryFromTurn` | 2 (tour du joueur) | O, transcription incertaine |
 | `recoveryOwnTurnOnly` | `true` (« If it is your second turn… » ; le livret communautaire dit « à tout moment ») | ? |
-| `supportFromHand` | son tour, `yourMain` et `quick` | C |
+| `supportFromHand` | son tour, `yourMain`, `quick` et `supportActivated` | C + utilisateur |
 | `supportFromFieldCharacter` | `false` | ? |
 | `exUsesSummonCard` | `false` | C |
 | `deckOut` | `emptyDeck` (deck à 0 ; `drawFromEmpty` = piocher dans un deck vide, `off`) | JF |
