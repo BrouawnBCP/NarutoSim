@@ -9,7 +9,7 @@
 // ou `roomGame`.
 
 import { build } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
@@ -28,6 +28,7 @@ await build({
       export * from './src/game/history.ts';
       export * from './src/game/types.ts';
       export * from './src/rules/index.ts';
+      export * from './src/game/effects.ts';
     `,
     resolveDir: root,
     loader: 'ts',
@@ -345,4 +346,233 @@ it('abandon : la partie est terminée et ne bouge plus', () => {
   const hand = zones(s, 'p2').hand.length;
   s = apply(s, { type: 'draw', player: 'p2', count: 1 });
   assert.equal(zones(s, 'p2').hand.length, hand);
+});
+
+// ---------- Mots-clés, combat, chaîne de Soutiens (mode assisté) ----------
+
+/** Pose une carte du joueur (prise dans son deck, sa main ou sa défausse) dans une zone. */
+function put(s, p, cardId, zone, index) {
+  const z = zones(s, p);
+  const uid = [...z.deck, ...z.hand, ...z.trash].find((u) => s.cards[u].cardId === cardId && !z[zone].includes(u));
+  assert.ok(uid, `${cardId} introuvable chez ${p}`);
+  return apply(s, { type: 'moveCard', uid, to: { player: p, zone }, index });
+}
+const uidOf = (s, p, cardId, zone) => zones(s, p)[zone].find((u) => s.cards[u].cardId === cardId);
+const leaderOf = (s, p) => zones(s, p).leader[0];
+
+/** Partie assistée (p1 Naruto, p2 Sasuke) : cartes posées au tour 1, puis `advance` fins de tour. */
+function board({ p1 = {}, p2 = {}, advance = 2 } = {}) {
+  let s = soloGame({ assisted: true });
+  for (const [p, spec] of [['p1', p1], ['p2', p2]]) {
+    for (const [zone, ids] of Object.entries(spec)) for (const id of ids) s = put(s, p, id, zone);
+  }
+  for (let i = 0; i < advance; i++) s = apply(s, { type: 'endTurn', player: s.turn.activePlayer });
+  return s;
+}
+
+it('mots-clés : tous les textes des decks de démo sont automatisés', () => {
+  const ids = E.demoDecks().flatMap((d) => [d.leader, ...Object.keys(d.cards)]);
+  for (const id of ids) assert.deepEqual(E.cardRules(id).manual, [], `${id} : reste à la main`);
+  assert.ok(E.cardRules('N-003').rush && E.cardRules('N-003').cannotNormalSummon);
+  assert.equal(E.cardRules('N-007').rushAtPower, 10);
+  assert.ok(E.cardRules('N-012').abilities[0].once);
+  assert.deepEqual(E.cardRules('N-014').requirements, [{ count: 1, trait: undefined, minPower: undefined }, { count: 1, trait: 'The Taka', minPower: undefined }]);
+  assert.equal(E.cardRules('N-002').support.choose.max, 1);
+  assert.ok(E.cardRules('N-001').hasRecovery);
+  // Une formule inconnue est signalée, pas ignorée.
+  E.setCatalog([{ id: 'X-1', name: 'Test', type: 'Character', text: ['[On Summon] Do something new.'] }]);
+  assert.deepEqual(E.cardRules('X-1').manual, ['Do something new.']);
+  const file = JSON.parse(readFileSync(join(root, 'data', 'cards.json'), 'utf8'));
+  E.setCatalog(file.cards, file.decks);
+});
+
+it('attaque : Leader adverse touché du DMG, attaquant incliné ; pas pendant son premier tour', () => {
+  const t1 = board({ p1: { characters: ['N-007'] }, advance: 0 });
+  const minato1 = uidOf(t1, 'p1', 'N-007', 'characters');
+  assert.ok(refused(t1, apply(t1, { type: 'declareAttack', player: 'p1', attacker: minato1, target: leaderOf(t1, 'p2') })));
+  let s = board({ p1: { characters: ['N-007'] } });
+  const minato = uidOf(s, 'p1', 'N-007', 'characters');
+  s = apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: leaderOf(s, 'p2') });
+  assert.equal(s.players.p2.life, 13);
+  assert.ok(s.cards[minato].rested);
+  assert.equal(s.battle, undefined);
+  assert.ok(refused(s, apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: leaderOf(s, 'p2') })), 'déjà incliné');
+});
+
+it('attaque : Personnage posé ce tour sans [Rush] refusé ; cible redressée refusée ; K.O. aux HP', () => {
+  let s = board({ p1: { characters: ['N-007'] }, p2: { characters: ['N-013'] } });
+  const fresh = put(s, 'p1', 'N-002', 'characters');
+  const choji = uidOf(fresh, 'p1', 'N-002', 'characters');
+  assert.ok(refused(fresh, apply(fresh, { type: 'declareAttack', player: 'p1', attacker: choji, target: leaderOf(s, 'p2') })));
+  const minato = uidOf(s, 'p1', 'N-007', 'characters');
+  const itachi = uidOf(s, 'p2', 'N-013', 'characters');
+  assert.ok(refused(s, apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: itachi })));
+  s = apply(s, { type: 'setRested', uid: itachi, rested: true }, { type: 'declareAttack', player: 'p1', attacker: minato, target: itachi });
+  assert.ok(zones(s, 'p2').trash.includes(itachi), 'POW 8 contre HP 8');
+});
+
+it('riposte : fenêtre chez le défenseur, Sakura renvoie l\'attaquant, pas de dégâts', () => {
+  let s = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-020'] } });
+  const minato = uidOf(s, 'p1', 'N-007', 'characters');
+  const sakura = zones(s, 'p2').support[0];
+  s = apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: leaderOf(s, 'p2') });
+  assert.deepEqual(s.window, { player: 'p2', kind: 'attack' });
+  assert.equal(s.battle.step, 'supports');
+  assert.ok(refused(s, apply(s, { type: 'endTurn', player: 'p1' })), 'fin de tour bloquée pendant l\'attaque');
+  assert.ok(refused(s, apply(s, { type: 'passResponse', player: 'p1' })), 'la fenêtre est au défenseur');
+  const copy = JSON.parse(JSON.stringify(s));
+  assert.deepEqual([copy.battle, copy.window], [s.battle, s.window], 'attaque et fenêtre partagées par l\'état (Duel)');
+  s = apply(s, { type: 'activateSupport', player: 'p2', uid: sakura, targets: [minato] });
+  assert.equal(E.availableChakra(s, 'p2'), 4);
+  assert.deepEqual(s.window, { player: 'p1', kind: 'support' }, 'l\'attaquant peut répondre');
+  s = apply(s, { type: 'passResponse', player: 'p1' });
+  assert.ok(zones(s, 'p1').hand.includes(minato));
+  assert.ok(zones(s, 'p2').trash.includes(sakura));
+  assert.equal(s.players.p2.life, 15);
+  assert.equal(s.battle, undefined);
+  assert.equal(s.window, undefined);
+});
+
+it('chaîne LIFO : Kakashi annule Sakura (Vie −2), puis les dégâts passent', () => {
+  let s = board({ p1: { characters: ['N-007'], support: ['N-009'] }, p2: { support: ['N-020'] } });
+  const minato = uidOf(s, 'p1', 'N-007', 'characters');
+  const kakashi = zones(s, 'p1').support[0];
+  const sakura = zones(s, 'p2').support[0];
+  s = apply(s, { type: 'declareAttack', player: 'p1', attacker: minato, target: leaderOf(s, 'p2') });
+  s = apply(s, { type: 'activateSupport', player: 'p2', uid: sakura, targets: [minato] });
+  // Kakashi depuis la main serait refusé (supportActivated) ; depuis la Support Area, oui.
+  s = apply(s, { type: 'activateSupport', player: 'p1', uid: kakashi });
+  assert.equal(s.chain.length, 0, 'p2 ne peut plus répondre : la chaîne se résout');
+  assert.equal(s.players.p1.life, 13);
+  assert.ok(zones(s, 'p1').characters.includes(minato), 'Sakura annulée');
+  assert.ok(zones(s, 'p2').trash.includes(sakura) && zones(s, 'p1').trash.includes(kakashi));
+  assert.equal(s.players.p2.life, 13, 'Minato DMG 2');
+});
+
+it('Soutiens : Shikamaru interrompt l\'attaque, Karin apparaît et rend 2 Vies', () => {
+  let s = board({ p1: { support: ['N-008'] }, p2: { characters: ['N-013'] }, advance: 3 });
+  assert.equal(s.turn.activePlayer, 'p2');
+  const itachi = uidOf(s, 'p2', 'N-013', 'characters');
+  const shika = zones(s, 'p1').support[0];
+  s = apply(s, { type: 'declareAttack', player: 'p2', attacker: itachi, target: leaderOf(s, 'p1') });
+  s = apply(s, { type: 'activateSupport', player: 'p1', uid: shika }, { type: 'passResponse', player: 'p2' });
+  assert.ok(zones(s, 'p1').characters.includes(shika));
+  assert.equal(s.players.p1.life, 15);
+  assert.equal(s.battle, undefined);
+
+  let k = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-010'] } });
+  const karin = zones(k, 'p2').support[0];
+  k = apply(k, { type: 'declareAttack', player: 'p1', attacker: uidOf(k, 'p1', 'N-007', 'characters'), target: leaderOf(k, 'p2') });
+  k = apply(k, { type: 'activateSupport', player: 'p2', uid: karin }, { type: 'passResponse', player: 'p1' });
+  assert.ok(zones(k, 'p2').characters.includes(karin));
+  assert.equal(k.players.p2.life, 15, '15 + 2 − 2');
+});
+
+it('Soutiens : Rasengan depuis la main K.O. tout, sauf le Personnage protégé par Suigetsu', () => {
+  let s = board({ p1: { characters: ['N-007'] }, p2: { characters: ['N-013', 'N-019'], support: ['N-021'] } });
+  s = put(s, 'p1', 'N-004', 'hand');
+  const naruto = uidOf(s, 'p1', 'N-004', 'hand');
+  const itachi = uidOf(s, 'p2', 'N-013', 'characters');
+  const sui = zones(s, 'p2').support[0];
+  assert.ok(refused(s, apply(s, { type: 'activateSupport', player: 'p1', uid: naruto, targets: [itachi] })), 'Rasengan ne choisit pas');
+  s = apply(s, { type: 'activateSupport', player: 'p1', uid: naruto });
+  assert.deepEqual(s.window, { player: 'p2', kind: 'support' });
+  s = apply(s, { type: 'activateSupport', player: 'p2', uid: sui, targets: [itachi] }, { type: 'passResponse', player: 'p1' });
+  assert.deepEqual(zones(s, 'p2').characters, [itachi]);
+  assert.equal(zones(s, 'p1').characters.length, 0);
+  assert.ok(zones(s, 'p1').trash.includes(naruto));
+  assert.ok(zones(s, 'p2').trash.includes(sui), 'Suigetsu est apparu puis a été K.O.');
+});
+
+it('Soutiens : moments respectés (opponentAttack hors attaque, depuis la main pendant le tour adverse)', () => {
+  let s = board({ p2: { support: ['N-017'] } });
+  const oro = zones(s, 'p2').support[0];
+  assert.ok(refused(s, apply(s, { type: 'activateSupport', player: 'p2', uid: oro, targets: [] })), 'pas de fenêtre');
+  s = put(s, 'p1', 'N-006', 'hand');
+  const jiraiya = uidOf(s, 'p1', 'N-006', 'hand');
+  assert.ok(refused(s, apply(s, { type: 'activateSupport', player: 'p1', uid: jiraiya, targets: [] })), 'opponentAttack pendant son tour');
+});
+
+it('[Activate: Main] Leader Naruto : 1 Chakra, +3 POW ; Minato à 10 POW gagne [Rush]', () => {
+  let s = board({ p1: { characters: ['N-007'] } });
+  const minato = uidOf(s, 'p1', 'N-007', 'characters');
+  s = apply(s, { type: 'activateAbility', player: 'p1', uid: leaderOf(s, 'p1'), targets: [minato] });
+  assert.equal(E.currentPower(s, minato), 11);
+  assert.equal(E.availableChakra(s, 'p1'), 4);
+  assert.ok(E.hasRush(s, minato));
+  s = apply(s, { type: 'endTurn', player: 'p1' });
+  assert.equal(E.currentPower(s, minato), 8, 'le bonus tombe en fin de tour');
+});
+
+it('[Activate: Main] [Once Per Turn] Leader Sasuke : pioche 1, choix de la carte remise sur le deck', () => {
+  let s = board({ advance: 1 });
+  const hand = zones(s, 'p2').hand.length;
+  s = apply(s, { type: 'activateAbility', player: 'p2', uid: leaderOf(s, 'p2') });
+  assert.equal(zones(s, 'p2').hand.length, hand + 1);
+  assert.equal(s.pending[0].player, 'p2');
+  assert.ok(refused(s, apply(s, { type: 'endTurn', player: 'p2' })), 'choix en attente');
+  const back = zones(s, 'p2').hand[0];
+  s = apply(s, { type: 'chooseCards', player: 'p2', uids: [back] });
+  assert.equal(zones(s, 'p2').deck[0], back);
+  assert.equal(s.pending, undefined);
+  assert.ok(refused(s, apply(s, { type: 'activateAbility', player: 'p2', uid: leaderOf(s, 'p2') })));
+});
+
+it('EX : [Summon Requirements], [Rush], [On Summon] Naruto depuis la défausse, effets annulés', () => {
+  let s = board({ p1: { characters: ['N-002', 'N-008'], trash: ['N-004'] } });
+  s = put(s, 'p1', 'N-003', 'hand');
+  const ex = uidOf(s, 'p1', 'N-003', 'hand');
+  const choji = uidOf(s, 'p1', 'N-002', 'characters');
+  const shika = uidOf(s, 'p1', 'N-008', 'characters');
+  assert.ok(refused(s, apply(s, { type: 'normalSummon', player: 'p1', uid: ex })));
+  assert.ok(refused(s, apply(s, { type: 'summonEx', player: 'p1', uid: ex, sacrifices: [choji, shika] })), 'aucun à 10 POW');
+  s = apply(s, { type: 'setPowerModifier', uid: choji, value: 3 });
+  s = apply(s, { type: 'summonEx', player: 'p1', uid: ex, sacrifices: [choji, shika] });
+  assert.deepEqual(zones(s, 'p1').characters, [ex]);
+  assert.ok(s.pending[0].min === 0 && s.pending[0].candidates.length > 0);
+  const fromTrash = uidOf(s, 'p1', 'N-004', 'trash');
+  s = apply(s, { type: 'chooseCards', player: 'p1', uids: [fromTrash] });
+  assert.ok(zones(s, 'p1').characters.includes(fromTrash) && s.cards[fromTrash].negated);
+  s = apply(s, { type: 'declareAttack', player: 'p1', attacker: ex, target: leaderOf(s, 'p2') });
+  assert.equal(s.players.p2.life, 12, '[Rush] : attaque le tour de son arrivée, DMG 3');
+});
+
+it('Ino : [Once Per Turn] avec Shikamaru et Choji, +5 POW / +1 DMG et [Rush]', () => {
+  let s = board({ p1: { characters: ['N-011', 'N-008', 'N-002'] } });
+  const ino = uidOf(s, 'p1', 'N-011', 'characters');
+  s = apply(s, { type: 'activateAbility', player: 'p1', uid: ino });
+  assert.equal(E.currentPower(s, ino), 10);
+  assert.ok(refused(s, apply(s, { type: 'activateAbility', player: 'p1', uid: ino })));
+  s = apply(s, { type: 'declareAttack', player: 'p1', attacker: ino, target: leaderOf(s, 'p2') });
+  assert.equal(s.players.p2.life, 12);
+});
+
+it('[When Attacking] Jugo révèle Karin et la fait apparaître ; [On Summon] Itachi bloque une attaque', () => {
+  let s = board({ p2: { characters: ['N-019'] }, advance: 3 });
+  s = put(s, 'p2', 'N-010', 'deck', 0);
+  const karin = zones(s, 'p2').deck[0];
+  s = apply(s, { type: 'declareAttack', player: 'p2', attacker: uidOf(s, 'p2', 'N-019', 'characters'), target: leaderOf(s, 'p1') });
+  assert.ok(zones(s, 'p2').characters.includes(karin));
+  assert.equal(s.players.p1.life, 13);
+
+  let t = board({ advance: 1 });
+  t = put(t, 'p2', 'N-013', 'hand');
+  t = put(t, 'p2', 'N-016', 'deck', 0);
+  const itachi = uidOf(t, 'p2', 'N-013', 'hand');
+  t = apply(t, { type: 'normalSummon', player: 'p2', uid: itachi });
+  assert.equal(t.pending[0].source, itachi);
+  t = apply(t, { type: 'chooseCards', player: 'p2', uids: [leaderOf(t, 'p1')] }, { type: 'endTurn', player: 'p2' });
+  assert.ok(refused(t, apply(t, { type: 'declareAttack', player: 'p1', attacker: leaderOf(t, 'p1'), target: leaderOf(t, 'p2') })));
+});
+
+it('Koto Amatsukami : annule Rasengan, puis Chakra bloqués ([Recovery] refusée)', () => {
+  let s = board({ p1: { characters: ['N-007'] }, p2: { support: ['N-016'] } });
+  s = put(s, 'p1', 'N-004', 'hand');
+  const naruto = uidOf(s, 'p1', 'N-004', 'hand');
+  s = apply(s, { type: 'activateSupport', player: 'p1', uid: naruto });
+  s = apply(s, { type: 'activateSupport', player: 'p2', uid: zones(s, 'p2').support[0] }, { type: 'passResponse', player: 'p1' });
+  assert.equal(zones(s, 'p1').characters.length, 1, 'Rasengan annulé');
+  assert.equal(s.players.p2.chakraLockUntil, 4);
+  s = apply(s, { type: 'endTurn', player: 'p1' });
+  assert.ok(refused(s, apply(s, { type: 'recovery', player: 'p2' })));
 });

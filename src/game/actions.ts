@@ -3,6 +3,9 @@
 
 import type { CardId, LockedDeck, PlayerId, Settings, UndoScope, ZoneRef } from './types';
 
+// Mode assisté : les gestes de jeu ci-dessous (normalSummon … summonEx) sont vérifiés par
+// rules/index.ts et leurs mots-clés automatisés par game/effects.ts (docs/REGLES.md, section 8).
+
 export type GameAction =
   // ---------- Mise en place ----------
   /**
@@ -54,6 +57,24 @@ export type GameAction =
   | { type: 'recovery'; player: PlayerId }
   /** Fin du tour ; en mode assisté, enchaîne Refresh et Draw du joueur suivant. `at` : horodatage. */
   | { type: 'endTurn'; player: PlayerId; at?: number }
+  /**
+   * Attaque : incliner `attacker` (Leader ou Personnage) et viser le Leader adverse ou un Personnage
+   * adverse incliné. Effets [When Attacking], puis fenêtre de riposte du défenseur, puis dégâts.
+   */
+  | { type: 'declareAttack'; player: PlayerId; attacker: string; target: string }
+  /**
+   * Activer le Soutien imprimé sur une carte de la main ou de la Support Area : payer son coût en
+   * Chakra, l'ajouter à la chaîne. `targets` : cartes choisies si le texte dit « Choose … ».
+   */
+  | { type: 'activateSupport'; player: PlayerId; uid: string; targets?: string[] }
+  /** Ne pas répondre dans la fenêtre ouverte : la chaîne se résout, ou l'attaque passe aux dégâts. */
+  | { type: 'passResponse'; player: PlayerId }
+  /** Capacité [Activate: Main] d'une carte en jeu (Leader ou Personnage). */
+  | { type: 'activateAbility'; player: PlayerId; uid: string; targets?: string[] }
+  /** Réponse au choix demandé par un effet (`state.pending[0]`). */
+  | { type: 'chooseCards'; player: PlayerId; uids: string[] }
+  /** Apparition d'un Personnage EX : `sacrifices` = Personnages envoyés à la défausse ([Summon Requirements]). */
+  | { type: 'summonEx'; player: PlayerId; uid: string; sacrifices: string[] }
 
   // ---------- Table ----------
   | { type: 'setSettings'; settings: Partial<Settings> }

@@ -60,6 +60,16 @@ export interface CardInstance {
   playedTurn?: number;
   /** Effets [Once Per Turn] utilisés : clé → numéro du tour. */
   usedOnce?: Record<string, number>;
+  /** Bonus de DMG « pendant ce tour » (ex. Ino : +1 damage). */
+  dmgModifier?: number;
+  /** Tour pendant lequel la carte a gagné [Rush] par un effet. */
+  rushTurn?: number;
+  /** Tour pendant lequel la carte ne peut pas attaquer (ex. Itachi). */
+  cannotAttackTurn?: number;
+  /** Protection « not affected by your opponent's Support effects » : tour et joueur dont les Soutiens sont ignorés. */
+  shield?: { turn: number; against: PlayerId };
+  /** Effets annulés (« with its effects negated ») tant que la carte reste en jeu. */
+  negated?: boolean;
 }
 
 export interface PlayerState {
@@ -77,6 +87,8 @@ export interface PlayerState {
   sleeve?: string;
   /** Apparitions normales faites pendant le tour `turn`. */
   normalSummons?: { turn: number; count: number };
+  /** Chakra bloqués face cachée jusqu'à la fin de ce tour inclus (Koto Amatsukami). */
+  chakraLockUntil?: number;
 }
 
 export type Phase = 'setup' | 'refresh' | 'draw' | 'main' | 'end';
@@ -103,13 +115,18 @@ export interface Settings {
 }
 
 /**
- * Combat en cours (mode assisté, à venir) : déclaration, effets déclenchés, Soutiens en réponse
- * (chaîne), dégâts. Préparé ici pour que l'interface et le réseau connaissent déjà la forme.
+ * Combat en cours : déclaration, effets déclenchés ([When Attacking]), Soutiens en réponse
+ * (chaîne), dégâts (docs/REGLES.md, section 5). Partagé par les deux joueurs : en ligne, le
+ * défenseur voit la fenêtre de riposte (`GameState.window`) sur son propre écran.
  */
 export interface Battle {
+  /** Joueur qui attaque. */
+  player: PlayerId;
   attacker: string;
   target: string;
   step: 'declared' | 'triggers' | 'supports' | 'damage';
+  /** Attaque interrompue par un Soutien (« interrupt that attack ») : pas de dégâts. */
+  interrupted?: boolean;
 }
 
 /** Soutien en attente de résolution dans la chaîne (dernier posé, premier résolu). */
@@ -118,6 +135,37 @@ export interface ChainLink {
   uid: string;
   /** D'où vient la carte : la main, ou la Support Area (face cachée). */
   from: 'hand' | 'support';
+  /** Cibles choisies à l'activation (« Choose … »). */
+  targets?: string[];
+  /** Index du maillon auquel ce Soutien répond (« Negate that card »). */
+  respondsTo?: number;
+  /** Annulé par un autre Soutien : défaussé sans effet. */
+  negated?: boolean;
+}
+
+/**
+ * Fenêtre de réponse : `player` peut activer un Soutien ou passer (`passResponse`).
+ * `attack` : riposte à une attaque (opponentAttack, quick) ; `support` : réponse à un Soutien
+ * (supportActivated, quick).
+ */
+export interface ResponseWindow {
+  player: PlayerId;
+  kind: 'attack' | 'support';
+}
+
+/** Choix demandé à un joueur par un effet (cibles d'un [On Summon], carte à remettre sur le deck…). */
+export interface PendingChoice {
+  player: PlayerId;
+  /** Carte dont l'effet demande le choix. */
+  source: string;
+  /** Consigne affichée (texte de la carte). */
+  prompt: string;
+  /** Cartes choisissables. */
+  candidates: string[];
+  min: number;
+  max: number;
+  /** Suite de l'effet, appliquée aux cartes choisies (voir game/effects.ts). */
+  then: unknown[];
 }
 
 /**
@@ -177,8 +225,12 @@ export interface GameState {
   lobby: LobbyState;
   settings: Settings;
   battle?: Battle;
-  /** Chaîne de Soutiens en cours (mode assisté, à venir). */
+  /** Chaîne de Soutiens en cours (dernier maillon = premier résolu). */
   chain: ChainLink[];
+  /** Fenêtre de réponse ouverte (riposte à une attaque ou à un Soutien). */
+  window?: ResponseWindow;
+  /** Choix en attente, le premier d'abord. */
+  pending?: PendingChoice[];
   gameOver?: GameOver;
   /** Messages échangés entre les joueurs. */
   chat?: ChatMessage[];

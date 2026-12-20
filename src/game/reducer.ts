@@ -6,11 +6,18 @@
 // (checkAction) et le moteur enchaîne la structure du tour (Refresh, Draw) à la fin de chaque tour.
 
 import { cardDef, cardName as defName, CHAKRA_CARD_ID, SUMMON_CARD_ID } from './catalog';
+
+// Lectures réexportées pour l'interface (historiquement définies ici).
+export { cardName, currentDmg, currentPower, findCardLocation, remainingHp } from './queries';
 import type { GameAction } from './actions';
 import { cloneData } from './clone';
 import { EMOTE_COOLDOWN, findEmote } from './emotes';
 import { shuffled } from './random';
 import { checkAction, drawCountFor, mayMulligan, opponentOf, rulesOf } from '../rules';
+import { activateAbility, activateSupport, continueBattle, declareAttack, passResponse, summonEx } from './combat';
+import { fireTrigger, resolveChoice } from './effects';
+import { addDamage, chakraLocked, drawCards, log, lose, removeFromZones, resetCard, setLife } from './ops';
+import { cardName, findCardLocation } from './queries';
 import {
   HIDDEN_ZONES,
   PLAYER_IDS,
@@ -21,8 +28,6 @@ import {
   type PlayerState,
   type ZoneId,
 } from './types';
-
-const MAX_LOG = 200;
 
 /** Noms des zones dans le journal. */
 export const ZONE_NAMES: Record<ZoneId, string> = {
@@ -61,36 +66,6 @@ export function createInitialState(names: Record<PlayerId, string>): GameState {
   };
 }
 
-export function findCardLocation(state: GameState, uid: string): { player: PlayerId; zone: ZoneId; index: number } | null {
-  for (const player of PLAYER_IDS) {
-    for (const zone of ZONE_IDS) {
-      const index = state.players[player].zones[zone].indexOf(uid);
-      if (index !== -1) return { player, zone, index };
-    }
-  }
-  return null;
-}
-
-/** Nom imprimé de l'exemplaire `uid`. */
-export function cardName(state: GameState, uid: string): string {
-  const card = state.cards[uid];
-  return card ? defName(card.cardId) : '?';
-}
-
-/** POW actuelle d'une carte (imprimée + modificateur). */
-export function currentPower(state: GameState, uid: string): number {
-  const card = state.cards[uid];
-  if (!card) return 0;
-  return (cardDef(card.cardId)?.pow ?? 0) + card.powerModifier;
-}
-
-/** HP restants d'un Personnage (HP imprimés − dégâts). */
-export function remainingHp(state: GameState, uid: string): number {
-  const card = state.cards[uid];
-  if (!card) return 0;
-  return (cardDef(card.cardId)?.hp ?? 0) - card.damage;
-}
-
 function newCard(state: GameState, owner: PlayerId, cardId: string, faceUp: boolean): CardInstance {
   let n = 0;
   while (state.cards[`${owner}-${n}`]) n++;
@@ -99,29 +74,10 @@ function newCard(state: GameState, owner: PlayerId, cardId: string, faceUp: bool
   return card;
 }
 
-function log(state: GameState, player: PlayerId | null, text: string): void {
-  state.log.push({ seq: state.seq, player, text });
-  if (state.log.length > MAX_LOG) state.log.splice(0, state.log.length - MAX_LOG);
-}
-
 /** Avertissement au joueur (action refusée) : entrée de journal préfixée par ⚠, état inchangé sinon. */
 function refuse(state: GameState, player: PlayerId | null, reason: string): GameState {
   log(state, player, `⚠ ${reason}`);
   return state;
-}
-
-/** Une carte qui quitte le terrain (ou y arrive) repart à neuf : redressée, sans dégâts ni bonus. */
-function resetCard(card: CardInstance): void {
-  card.rested = false;
-  card.damage = 0;
-  card.powerModifier = 0;
-  card.playedTurn = undefined;
-  card.usedOnce = undefined;
-}
-
-function removeFromZones(state: GameState, uid: string): void {
-  const at = findCardLocation(state, uid);
-  if (at) state.players[at.player].zones[at.zone].splice(at.index, 1);
 }
 
 /** Face visible par défaut d'une carte posée dans `zone`. */
@@ -130,51 +86,6 @@ function defaultFaceUp(zone: ZoneId, card: CardInstance, fromZone: ZoneId | null
   // Un Chakra déplacé dans sa zone garde sa face (dépensé ou non).
   if (zone === 'chakra' && fromZone === 'chakra') return card.faceUp;
   return true;
-}
-
-/** Défaite : le jeu s'arrête, l'écran de fin s'affiche. */
-function lose(state: GameState, loser: PlayerId, reason: string): void {
-  if (state.gameOver) return;
-  const winner = opponentOf(loser);
-  state.gameOver = { winner, reason };
-  state.battle = undefined;
-  state.chain = [];
-  log(state, null, `🏆 ${state.players[winner].name} gagne la partie (${reason})`);
-}
-
-/** Pioche ; en mode assisté, piocher dans un deck vide fait perdre (RULES.deckOutLoses). */
-function drawCards(state: GameState, player: PlayerId, count: number): number {
-  const zones = state.players[player].zones;
-  const drawn = zones.deck.splice(0, Math.max(0, count));
-  for (const uid of drawn) state.cards[uid].faceUp = false;
-  zones.hand.push(...drawn);
-  if (drawn.length < count && state.settings.assisted && rulesOf(state).deckOutLoses) {
-    lose(state, player, 'deck vide');
-  }
-  return drawn.length;
-}
-
-function setLife(state: GameState, player: PlayerId, value: number): void {
-  const p = state.players[player];
-  const before = p.life;
-  p.life = Math.max(0, Math.round(value));
-  if (p.life === before) return;
-  log(state, player, `Vie ${before} → ${p.life}`);
-  if (p.life === 0 && before > 0) {
-    if (state.settings.assisted) lose(state, player, 'Vie du Leader à 0');
-    else log(state, null, `la Vie de ${p.name} est à 0`);
-  }
-}
-
-/** Personnage K.O. (mode assisté) : à la défausse de son propriétaire. */
-function knockOut(state: GameState, uid: string): void {
-  const card = state.cards[uid];
-  if (!card) return;
-  removeFromZones(state, uid);
-  resetCard(card);
-  card.faceUp = true;
-  state.players[card.owner].zones.trash.push(uid);
-  log(state, card.owner, `${cardName(state, uid)} est mis K.O.`);
 }
 
 /** Pose le deck : Leader, Chakra face visible, carte Apparition, deck mélangé, Vie lue sur le Leader. */
@@ -218,8 +129,11 @@ function endTurnCleanup(state: GameState): void {
   const rules = rulesOf(state);
   for (const card of Object.values(state.cards)) {
     card.powerModifier = 0;
+    card.dmgModifier = undefined;
     if (rules.damageClearsAt === 'endOfTurn') card.damage = 0;
   }
+  state.battle = undefined;
+  state.window = undefined;
 }
 
 /** Les deux joueurs ont décidé de leur mulligan : la partie commence. */
@@ -267,6 +181,7 @@ function applyActionCore(previous: GameState, action: GameAction): GameState {
   state.seq += 1;
   state.chain ??= [];
   state.settings ??= { assisted: false, turnTimer: 0 };
+  if (state.pending && !state.pending.length) state.pending = undefined;
   if (state.gameOver && !AFTER_GAME_ACTIONS.includes(action.type)) return state;
 
   if (state.settings.assisted) {
@@ -404,10 +319,9 @@ function applyActionCore(previous: GameState, action: GameAction): GameState {
     case 'setDamage': {
       const card = state.cards[action.uid];
       if (!card) break;
-      card.damage = Math.max(0, Math.round(action.value));
-      const hp = cardDef(card.cardId)?.hp;
       const onField = state.players[card.owner].zones.characters.includes(card.uid);
-      if (state.settings.assisted && onField && hp !== undefined && card.damage >= hp) knockOut(state, card.uid);
+      if (state.settings.assisted && onField) addDamage(state, card.uid, Math.round(action.value) - card.damage);
+      else card.damage = Math.max(0, Math.round(action.value));
       break;
     }
 
@@ -456,6 +370,7 @@ function applyActionCore(previous: GameState, action: GameAction): GameState {
       const done = p.normalSummons?.turn === state.turn.number ? p.normalSummons.count : 0;
       p.normalSummons = { turn: state.turn.number, count: done + 1 };
       log(state, player, `fait apparaître ${cardName(state, uid)}`);
+      if (state.settings.assisted) fireTrigger(state, uid, 'onSummon');
       break;
     }
 
@@ -476,7 +391,7 @@ function applyActionCore(previous: GameState, action: GameAction): GameState {
       const p = state.players[action.player];
       const leader = state.cards[p.zones.leader[0] ?? ''];
       if (leader) leader.rested = true;
-      for (const uid of p.zones.chakra) state.cards[uid].faceUp = true;
+      if (!chakraLocked(state, action.player)) for (const uid of p.zones.chakra) state.cards[uid].faceUp = true;
       log(state, action.player, '[Recovery] : incline son Leader et retourne tous ses Chakra face visible');
       break;
     }
@@ -493,6 +408,33 @@ function applyActionCore(previous: GameState, action: GameAction): GameState {
       startTurn(state, next, action.at);
       break;
     }
+
+    // ---------- Combat, Soutiens, capacités ----------
+    case 'declareAttack':
+      declareAttack(state, action.player, action.attacker, action.target);
+      break;
+
+    case 'activateSupport':
+      activateSupport(state, action.player, action.uid, action.targets);
+      break;
+
+    case 'passResponse':
+      passResponse(state, action.player);
+      break;
+
+    case 'activateAbility':
+      activateAbility(state, action.player, action.uid, action.targets);
+      break;
+
+    case 'chooseCards':
+      if (!state.pending?.length) break;
+      resolveChoice(state, action.player, action.uids);
+      if (state.battle) continueBattle(state);
+      break;
+
+    case 'summonEx':
+      summonEx(state, action.player, action.uid, action.sacrifices);
+      break;
 
     // ---------- Table ----------
     case 'setSettings': {

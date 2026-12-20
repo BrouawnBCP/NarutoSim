@@ -45,6 +45,10 @@ export interface RulesConfig {
   deckOutLoses: boolean;
   /** Vie d'un Leader dont la carte n'indique rien. */
   defaultLife: number;
+  /** Un gain de Vie (Karin) ne dépasse pas la Vie de départ. */
+  lifeCapAtStart: boolean;
+  /** La cible d'une attaque contre un Personnage doit être inclinée. */
+  attackRestedOnly: boolean;
 }
 
 export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
@@ -67,6 +71,8 @@ export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
   exUsesSummonCard: false,
   deckOutLoses: true,
   defaultLife: 15,
+  lifeCapAtStart: false,
+  attackRestedOnly: true,
 });
 
 /** Fiabilité de chaque réglage (affichable dans l'interface, et rappel pour le jour du livret). */
@@ -90,6 +96,8 @@ export const RULES_RELIABILITY: Readonly<Record<keyof RulesConfig, Reliability>>
   exUsesSummonCard: 'C',
   deckOutLoses: '?',
   defaultLife: '?',
+  lifeCapAtStart: '?',
+  attackRestedOnly: 'D',
 });
 
 /** Réglages effectifs : les valeurs par défaut, surchargées par celles de la table. */
