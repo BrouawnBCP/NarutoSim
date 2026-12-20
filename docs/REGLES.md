@@ -157,6 +157,9 @@ texte corrigé dans `data/cards.json`.
 - N-016 Shisui : « Negate that card. Then, reduce your life by 1. »
 - N-021 Suigetsu : « Summon this card. Then, look at the top card of your deck and place it on the top or bottom of your deck. »
 - N-003 : texte officiel « Summon up to 1 card with the same name as this card… » (même effet).
+Leaders de démo N-001 et N-012 vérifiés le 20/12 : inchangés (1 / 3 / Vie 15, mêmes capacités). Les Leaders des decks de départ
+(ST01-001, ST02-001 : Vie 20, [Once Per Turn] sur Naruto, autre capacité pour Sasuke) sont d'autres cartes, pas encore dans les données ;
+leur [Recovery] dit « From your second turn or later », ce qui confirme `recoveryFromTurn` (2e tour du joueur).
 Les formules des anciennes versions (Ino, Jugo, Shisui, Suigetsu) restent automatisées et testées (cartes `GC-…` des tests).
 Numérotation : exburst.dev donne N-010 = Hinata et N-018 = Karin, l'inverse de `data/cards.json` (non changé : les images sont rangées par numéro).
 
