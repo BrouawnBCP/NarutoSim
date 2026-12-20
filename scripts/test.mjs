@@ -678,3 +678,19 @@ it('Naruto EX : « same name as this card » ne propose que des Naruto Uzumaki',
   assert.ok(s.pending[0].candidates.length > 0);
   assert.ok(s.pending[0].candidates.every((u) => E.cardDef(s.cards[u].cardId).name === 'Naruto Uzumaki'));
 });
+
+it('chakra : jamais retournés face visible à la main en mode assisté (seulement [Recovery] ou un effet)', () => {
+  let s = board({});
+  s = apply(s, { type: 'flipChakra', player: 'p1', count: 2, faceUp: false });
+  assert.equal(E.availableChakra(s, 'p1'), 3);
+  assert.ok(refused(s, apply(s, { type: 'flipChakra', player: 'p1', count: 2, faceUp: true })));
+  const down = zones(s, 'p1').chakra.find((u) => !s.cards[u].faceUp);
+  assert.ok(refused(s, apply(s, { type: 'flip', uid: down })));
+  s = apply(s, { type: 'endTurn', player: 'p1' }, { type: 'endTurn', player: 'p2' });
+  assert.equal(E.availableChakra(s, 'p1'), 3, 'pas de retour au début du tour');
+  s = apply(s, { type: 'recovery', player: 'p1' });
+  assert.equal(E.availableChakra(s, 'p1'), 5);
+  // Bac à sable : tout reste permis.
+  let b = apply(soloGame(), { type: 'flipChakra', player: 'p1', count: 2, faceUp: false }, { type: 'flipChakra', player: 'p1', count: 2, faceUp: true });
+  assert.equal(E.availableChakra(b, 'p1'), 5);
+});

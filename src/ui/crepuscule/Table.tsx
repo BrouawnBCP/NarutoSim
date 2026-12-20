@@ -482,7 +482,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       case 'chakra':
         items.push(
           retourner,
-          { libelle: 'Tous face visible', action: () => act({ type: 'flipChakra', player: c.owner, count: 5, faceUp: true }) },
+          // Règles auto : les Chakra ne remontent que par [Recovery] ou un effet.
+          ...(assiste ? [] : [{ libelle: 'Tous face visible', action: () => act({ type: 'flipChakra', player: c.owner, count: 5, faceUp: true }) }]),
           { libelle: 'Tous face cachée', action: () => act({ type: 'flipChakra', player: c.owner, count: 5, faceUp: false }) },
         );
         break;
@@ -1539,6 +1540,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   const enJeu = !!tour.firstPlayer;
   const clicPhase = (id: GameState['turn']['phase']) => {
     if (!enJeu) return;
+    // Règles auto : Refresh et Pioche se font seuls au début du tour, les pastilles ne font qu'indiquer la phase.
+    if (assiste && id !== 'end') return;
     if (id === 'refresh') act({ type: 'readyAll', player: actif });
     else if (id === 'draw') act({ type: 'draw', player: actif, count: drawCountFor(state, actif) });
     else if (id === 'end') act({ type: 'endTurn', player: actif, at: Date.now() });
@@ -1588,8 +1591,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
             return (
               <div
                 key={ph.id}
-                title={titresPhases[ph.id]}
-                className={enJeu && ph.id !== 'main' ? 'crep-phase' : undefined}
+                title={assiste && (ph.id === 'refresh' || ph.id === 'draw') ? `${titresPhases[ph.id].split(' :')[0]} : automatique au début du tour (règles auto)` : titresPhases[ph.id]}
+                className={enJeu && ph.id !== 'main' && (!assiste || ph.id === 'end') ? 'crep-phase' : undefined}
                 onClick={() => clicPhase(ph.id)}
                 style={{ fontSize: 12, padding: '2px 12px', borderRadius: 12, background: on ? '#f28a1d' : 'transparent', color: on ? INK : '#fff' }}
               >

@@ -195,7 +195,14 @@ export function checkAction(state: GameState, action: GameAction): string | null
       if (!isOpenState(state)) return 'termine d\'abord l\'attaque, la chaîne ou le choix en cours';
       return null;
     case 'flipChakra':
-      return action.faceUp && chakraLocked(state, action.player) ? 'tes Chakra ne peuvent pas être retournés face visible (Koto Amatsukami)' : null;
+      // Les Chakra ne se retournent jamais seuls ni à la main : seulement par [Recovery] ou un effet de carte [O].
+      return action.faceUp ? 'les Chakra ne se retournent face visible que par [Recovery] ou un effet de carte' : null;
+    case 'flip': {
+      const card = state.cards[action.uid];
+      const at = findCardLocation(state, action.uid);
+      if (card && at?.zone === 'chakra' && !card.faceUp) return 'les Chakra ne se retournent face visible que par [Recovery] ou un effet de carte';
+      return null;
+    }
     case 'declareAttack': {
       const { player, attacker, target } = action;
       const refusal = attackRefusal(state, player, attacker);

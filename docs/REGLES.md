@@ -65,7 +65,8 @@ Aucun joueur n'attaque pendant son propre premier tour, même avec [Rush] [D][C]
 ## 6. Chakra et Soutiens
 
 **Chakra** [O]
-- Payer N = retourner N Chakra face cachée. Aucun retour automatique.
+- Payer N = retourner N Chakra face cachée. Aucun retour automatique. En mode assisté, les retourner face visible à la main est refusé :
+  seuls [Recovery] et les effets de cartes le font (précision de l'utilisateur, 20/12).
 - [Recovery] du Leader : « If it is your second turn or later, rest this card and flip all of your CHAKRA face-up. »
   Le Leader incliné ne peut plus attaquer ce tour-là. Les règles communautaires disent « à tout moment » : on garde la limite imprimée.
 
