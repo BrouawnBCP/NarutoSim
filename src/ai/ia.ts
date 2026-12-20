@@ -29,22 +29,87 @@ export type Hasard = () => number;
 // ---------------------------------------------------------------------------------------------
 // Jugement d'une position, du point de vue de `moi` (informations visibles seulement).
 
-const POIDS = {
+/** Poids du jugement. `PROFIL_BASE` sert aux niveaux facile et normal ; le difficile a les siens,
+ *  réglés par parties IA contre IA (scripts/regler-ia.mjs). */
+export interface Profil {
+  vie: number;
+  main: number;
+  mainAdverse: number;
+  soutienCache: number;
+  chakra: number;
+  /** Part de la valeur d'un Personnage incliné perdue (il peut être attaqué) — niveaux simples. */
+  risqueIncline: number;
+  /** Part du DMG d'un attaquant encore prêt (pendant mon tour) : une attaque à venir. */
+  attaquePossible: number;
+  /** Valeur d'un Personnage : POW, DMG, HP restants, bonus EX. */
+  persoPow: number;
+  persoDmg: number;
+  persoHp: number;
+  persoEx: number;
+  // ----- Difficile : le tour adverse -----
+  /** Part de la valeur d'un Personnage incliné à la portée d'un attaquant adverse. */
+  inclineMenace: number;
+  /** Part de la valeur d'un Personnage incliné hors de portée. */
+  inclineSur: number;
+  /** Vie qui ne survit pas au DMG total adverse du prochain tour. */
+  letal: number;
+  /** Vie à 2 points ou moins de ce DMG total. */
+  presqueLetal: number;
+  /** Soutien caché de riposte payable avec les Chakra restants. */
+  reserveRiposte: number;
+  /** Part de la perte attendue face à un « K.O. all Characters » adverse probable. */
+  balayage: number;
+  /** Part de la perte attendue d'un attaquant face aux ripostes adverses probables. */
+  risqueRiposte: number;
+}
+
+export const PROFIL_BASE: Readonly<Profil> = Object.freeze({
   vie: 10,
   main: 4,
   mainAdverse: 2,
   soutienCache: 5,
   chakra: 3,
-  /** Part de la valeur d'un Personnage incliné de mon côté perdue (il peut être attaqué). */
   risqueIncline: 0.35,
-  /** Part du DMG d'un attaquant encore prêt (pendant mon tour) : une attaque à venir. */
   attaquePossible: 0.6,
-};
+  persoPow: 0.8,
+  persoDmg: 4,
+  persoHp: 0.3,
+  persoEx: 4,
+  inclineMenace: 0.8,
+  inclineSur: 0.1,
+  letal: 400,
+  presqueLetal: 60,
+  reserveRiposte: 6,
+  balayage: 0.6,
+  risqueRiposte: 1,
+});
+
+/** Profil du niveau difficile, réglé par scripts/regler-ia.mjs le 20/12/2026 (30 essais × 40 parties ;
+ *  57 % de victoires contre PROFIL_BASE sur 40 parties neuves). */
+export const PROFIL_DIFFICILE: Readonly<Profil> = Object.freeze({
+  ...PROFIL_BASE,
+  vie: 30.225,
+  main: 6.878,
+  mainAdverse: 1.347,
+  soutienCache: 6.074,
+  chakra: 5.136,
+  persoPow: 0.446,
+  persoDmg: 2.198,
+  persoHp: 0.41,
+  inclineMenace: 1.27,
+  inclineSur: 0.175,
+  presqueLetal: 65.746,
+  reserveRiposte: 4.577,
+  balayage: 0.583,
+});
+
+/** Profil en vigueur pendant un appel à `choisirAction` (le calcul est synchrone). */
+let P: Readonly<Profil> = PROFIL_BASE;
 
 function valeurPerso(state: GameState, uid: string): number {
   const def = cardDef(state.cards[uid].cardId);
   if (!def) return 0;
-  return currentPower(state, uid) * 0.8 + currentDmg(state, uid) * 4 + Math.max(0, remainingHp(state, uid)) * 0.3 + (isEx(def) ? 4 : 0);
+  return currentPower(state, uid) * P.persoPow + currentDmg(state, uid) * P.persoDmg + Math.max(0, remainingHp(state, uid)) * P.persoHp + (isEx(def) ? P.persoEx : 0);
 }
 
 /** Ce Soutien peut-il servir de riposte pendant le tour adverse ? */
@@ -53,9 +118,87 @@ function estRiposte(state: GameState, uid: string): boolean {
   return t === 'opponentAttack' || t === 'quick' || t === 'supportActivated';
 }
 
+// ----- Cartes cachées de l'adversaire : ce que sa liste de deck (publique) laisse possible -----
+
+/** Familles de Soutiens adverses qui changent mes décisions, reconnues sur le texte analysé. */
+type Famille = 'balayage' | 'koIncline' | 'koUn' | 'interruption' | 'renvoi';
+
+function familles(cardId: string): Famille[] {
+  const sup = cardRules(cardId).support;
+  const t = cardDef(cardId)?.support?.timing;
+  if (!sup || !t) return [];
+  const res: Famille[] = [];
+  const k = sup.ops.map((o) => o.k);
+  if (k.includes('koAll')) res.push('balayage');
+  if (t === 'opponentAttack' || t === 'quick') {
+    if (k.includes('koChosen')) res.push(sup.choose?.rested ? 'koIncline' : 'koUn');
+    if (k.includes('interrupt')) res.push('interruption');
+    if (k.includes('bounceChosen')) res.push('renvoi');
+  }
+  return res;
+}
+
+/**
+ * Cartes encore inconnues de l'adversaire (main, Soutiens cachés, deck) d'après sa liste de deck,
+ * moins ce qui est visible. Null si la liste n'est pas connue (partie sans avant-partie).
+ */
+function inconnuesAdverses(state: GameState, lui: PlayerId): string[] | null {
+  const liste = state.lobby?.decks?.[lui]?.deck;
+  if (!liste) return null;
+  const reste = [...liste];
+  const z = state.players[lui].zones;
+  for (const uid of [...z.characters, ...z.trash, ...z.exclusion, ...z.support]) {
+    const c = state.cards[uid];
+    if (!c.faceUp && z.support.includes(uid)) continue;
+    const i = reste.indexOf(c.cardId);
+    if (i >= 0) reste.splice(i, 1);
+  }
+  return reste;
+}
+
+/** Probabilité qu'au moins une des `n` cartes cachées soit de cette famille. */
+function probaFamille(inconnues: readonly string[], famille: Famille, n: number): number {
+  if (!inconnues.length || n <= 0) return 0;
+  const m = inconnues.filter((id) => familles(id).includes(famille)).length;
+  if (!m) return 0;
+  let pasUne = 1;
+  for (let i = 0; i < n; i++) pasUne *= Math.max(0, (inconnues.length - m - i) / (inconnues.length - i));
+  return 1 - pasUne;
+}
+
+/** Coût le plus bas d'un Soutien de cette famille dans la liste adverse. */
+function coutFamille(inconnues: readonly string[], famille: Famille): number {
+  const couts = inconnues.filter((id) => familles(id).includes(famille)).map((id) => cardDef(id)?.supportCost ?? 0);
+  return couts.length ? Math.min(...couts) : Infinity;
+}
+
+/**
+ * Perte attendue d'une attaque (niveau difficile) : ripostes adverses probables d'après ses Soutiens
+ * cachés et ses Chakra (K.O. de l'attaquant incliné ou d'un de mes Personnages, attaque interrompue).
+ */
+function risqueAttaque(state: GameState, moi: PlayerId, attacker: string): number {
+  const lui = opponentOf(moi);
+  const inconnues = inconnuesAdverses(state, lui);
+  if (!inconnues) return 0;
+  const caches = state.players[lui].zones.support.filter((u) => !state.cards[u].faceUp).length;
+  const chakra = availableChakra(state, lui);
+  const proba = (f: Famille) => (coutFamille(inconnues, f) <= chakra ? probaFamille(inconnues, f, caches) : 0);
+  const mesPersos = state.players[moi].zones.characters;
+  let v = 0;
+  if (mesPersos.includes(attacker)) {
+    v += proba('koIncline') * valeurPerso(state, attacker);
+    v += proba('renvoi') * valeurPerso(state, attacker) * 0.5;
+  }
+  const nonEx = mesPersos.filter((u) => !isEx(cardDef(state.cards[u].cardId))).map((u) => valeurPerso(state, u));
+  if (nonEx.length) v += proba('koUn') * Math.max(...nonEx) * 0.5;
+  v += proba('interruption') * currentDmg(state, attacker) * P.vie * 0.5;
+  return v * P.risqueRiposte;
+}
+
 /**
  * Jugement plus fin (niveau difficile), pendant son propre tour : ce que l'adversaire pourra faire
- * au tour suivant (Personnages inclinés à sa portée, Vie en danger), et la riposte gardée en réserve.
+ * au tour suivant (Personnages inclinés à sa portée, Vie en danger, « K.O. all »), et la riposte
+ * gardée en réserve.
  */
 function menaces(state: GameState, moi: PlayerId): number {
   const lui = opponentOf(moi);
@@ -64,18 +207,18 @@ function menaces(state: GameState, moi: PlayerId): number {
   const prochain = state.turn.number + 1;
   // Attaquants adverses du prochain tour : Leader et Personnages déjà en jeu (redressés au Refresh).
   const attaquants = [...pl.zones.leader, ...pl.zones.characters].filter((u) => state.cards[u].cannotAttackTurn !== prochain);
-  const powMax = Math.max(0, ...attaquants.map((u) => currentPower(state, u)));
-  const dmgTotal = attaquants.reduce((t, u) => t + currentDmg(state, u), 0);
+  const powMax = Math.max(0, ...attaquants.map((u) => currentPower(state, u) - state.cards[u].powerModifier));
+  const dmgTotal = attaquants.reduce((t, u) => t + currentDmg(state, u) - (state.cards[u].dmgModifier ?? 0), 0);
   let v = 0;
   for (const uid of pm.zones.characters) {
     if (!state.cards[uid].rested) continue;
     const c = valeurPerso(state, uid);
     // Les dégâts s'effacent en fin de tour : il est K.O. si un attaquant a assez de POW contre ses HP.
     const hp = cardDef(state.cards[uid].cardId)?.hp ?? 0;
-    v -= powMax >= hp ? c * 0.8 : c * 0.1;
+    v -= powMax >= hp ? c * P.inclineMenace : c * P.inclineSur;
   }
-  if (dmgTotal >= pm.life) v -= 400;
-  else if (dmgTotal >= pm.life - 2) v -= 60;
+  if (dmgTotal >= pm.life) v -= P.letal;
+  else if (dmgTotal >= pm.life - 2) v -= P.presqueLetal;
   // Riposte en réserve : Soutiens cachés utilisables au tour adverse, payables avec les Chakra restants.
   let chakra = availableChakra(state, moi);
   const couts = pm.zones.support
@@ -85,7 +228,19 @@ function menaces(state: GameState, moi: PlayerId): number {
   for (const cout of couts) {
     if (cout > chakra) break;
     chakra -= cout;
-    v += 6;
+    v += P.reserveRiposte;
+  }
+  // « K.O. all Characters » probable au tour adverse (main + 2 pioches + Soutiens cachés) : il ne
+  // le jouera que si j'ai plus à perdre que lui.
+  const inconnues = inconnuesAdverses(state, lui);
+  if (inconnues) {
+    const n = pl.zones.hand.length + 2 + pl.zones.support.filter((u) => !state.cards[u].faceUp).length;
+    const p = probaFamille(inconnues, 'balayage', n);
+    if (p > 0) {
+      const mien = pm.zones.characters.reduce((t, u) => t + valeurPerso(state, u), 0);
+      const sien = pl.zones.characters.reduce((t, u) => t + valeurPerso(state, u), 0);
+      v -= p * Math.max(0, mien - sien) * P.balayage;
+    }
   }
   return v;
 }
@@ -95,23 +250,23 @@ export function evaluer(state: GameState, moi: PlayerId, fin = false): number {
   if (state.gameOver) return state.gameOver.winner === moi ? 100000 : -100000;
   const pm = state.players[moi];
   const pl = state.players[lui];
-  let v = (pm.life - pl.life) * POIDS.vie;
+  let v = (pm.life - pl.life) * P.vie;
   for (const uid of pm.zones.characters) {
     const c = valeurPerso(state, uid);
-    v += c - (!fin && state.cards[uid].rested && state.turn.activePlayer === moi ? c * POIDS.risqueIncline : 0);
+    v += c - (!fin && state.cards[uid].rested && state.turn.activePlayer === moi ? c * P.risqueIncline : 0);
   }
   for (const uid of pl.zones.characters) v -= valeurPerso(state, uid);
-  v += pm.zones.hand.length * POIDS.main - pl.zones.hand.length * POIDS.mainAdverse;
-  v += pm.zones.support.filter((u) => !state.cards[u].faceUp).length * POIDS.soutienCache;
-  v -= pl.zones.support.filter((u) => !state.cards[u].faceUp).length * POIDS.soutienCache;
-  v += availableChakra(state, moi) * POIDS.chakra;
+  v += pm.zones.hand.length * P.main - pl.zones.hand.length * P.mainAdverse;
+  v += pm.zones.support.filter((u) => !state.cards[u].faceUp).length * P.soutienCache;
+  v -= pl.zones.support.filter((u) => !state.cards[u].faceUp).length * P.soutienCache;
+  v += availableChakra(state, moi) * P.chakra;
   if (pm.zones.deck.length < 4) v -= (4 - pm.zones.deck.length) * 8;
   // Attaques encore possibles ce tour : un coup de pouce (+POW, [Rush]) qui les rend possibles compte.
   if (state.turn.activePlayer === moi && state.turn.phase === 'main') {
     if (fin) v += menaces(state, moi);
     for (const uid of [...pm.zones.leader, ...pm.zones.characters]) {
       if (!state.cards[uid].rested && attackRefusal({ ...state, battle: undefined, chain: [], window: undefined, pending: undefined }, moi, uid) === null) {
-        v += currentDmg(state, uid) * POIDS.vie * POIDS.attaquePossible;
+        v += currentDmg(state, uid) * P.vie * P.attaquePossible;
       }
     }
   }
@@ -235,6 +390,8 @@ function jusquAuCalme(state: GameState, moi: PlayerId, profondeur: number, fin: 
 }
 
 /** Gestes de la phase principale que le niveau difficile prolonge jusqu'à la fin du tour. */
+const PROFONDEUR_TOUR = 5;
+
 const GESTES_DU_TOUR: readonly GameAction['type'][] = ['normalSummon', 'summonEx', 'setSupport', 'activateSupport', 'activateAbility', 'declareAttack', 'recovery'];
 
 /**
@@ -244,7 +401,7 @@ const GESTES_DU_TOUR: readonly GameAction['type'][] = ['normalSummon', 'summonEx
 function suiteDuTour(state: GameState, moi: PlayerId): number {
   let s = state;
   let note = evaluer(s, moi, true);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < PROFONDEUR_TOUR; i++) {
     if (s.gameOver || s.turn.activePlayer !== moi || !isOpenState(s)) break;
     const a = meilleurCoup(s, moi, 1, () => 0.5, 0, true);
     if (!a || a.type === 'endTurn') break;
@@ -264,8 +421,9 @@ function noteCoup(state: GameState, a: GameAction, moi: PlayerId, profondeur: nu
   const apres = applyAction(state, a);
   if (refuse(state, apres)) return -Infinity;
   const calme = jusquAuCalme(apres, moi, profondeur, fin);
-  if (fin && profondeur === 0 && GESTES_DU_TOUR.includes(a.type)) return suiteDuTour(calme, moi);
-  return evaluer(calme, moi, fin);
+  const risque = fin && a.type === 'declareAttack' ? risqueAttaque(state, moi, a.attacker) : 0;
+  if (fin && profondeur === 0 && GESTES_DU_TOUR.includes(a.type)) return suiteDuTour(calme, moi) - risque;
+  return evaluer(calme, moi, fin) - risque;
 }
 
 /** Meilleur coup de `moi`, ou null s'il n'a rien à faire. `bruit` : écart aléatoire ajouté aux notes. */
@@ -303,7 +461,23 @@ function bonneMain(state: GameState, moi: PlayerId): boolean {
  * Prochaine action de l'IA qui joue `moi`, ou null si ce n'est pas à elle d'agir (tour adverse sans
  * fenêtre de réponse, choix qui revient à l'adversaire, partie finie, dés pas encore lancés).
  */
-export function choisirAction(state: GameState, moi: PlayerId, niveau: NiveauIA = 'normal', hasard: Hasard = Math.random): GameAction | null {
+export function choisirAction(
+  state: GameState,
+  moi: PlayerId,
+  niveau: NiveauIA = 'normal',
+  hasard: Hasard = Math.random,
+  profil?: Readonly<Profil>,
+): GameAction | null {
+  const avant = P;
+  P = profil ?? (niveau === 'difficile' ? PROFIL_DIFFICILE : PROFIL_BASE);
+  try {
+    return choisirAvecProfil(state, moi, niveau, hasard);
+  } finally {
+    P = avant;
+  }
+}
+
+function choisirAvecProfil(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasard): GameAction | null {
   if (state.gameOver) return null;
   const lobby = state.lobby;
   // Avant-partie (salle à deux) : premier joueur, puis mulligan.

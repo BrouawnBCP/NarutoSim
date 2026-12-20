@@ -69,8 +69,10 @@ function PartieDojo({
 
   // Tour de l'IA : un geste à la fois, après un délai ; abandonné si la table a changé entre-temps.
   const enCours = useRef<GameState | null>(null);
+  const [reflechit, setReflechit] = useState(false);
   useEffect(() => {
     const a = choisirAction(state, IA, niveau);
+    setReflechit(!!a);
     if (!a) return;
     enCours.current = state;
     const t = window.setTimeout(() => {
@@ -95,6 +97,7 @@ function PartieDojo({
   const fin = state.gameOver;
   return (
     <Table session={session} setSession={setSession} accueil={accueil} enLigne={enLigne}>
+      {reflechit && !fin && <Reflexion state={state} />}
       {fin && (
         <Parchemin style={{ left: 440, top: 250, width: 400, zIndex: 40 }} papier={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 30, lineHeight: 1, color: 'var(--encre-rouge)' }}>{fin.winner === MOI ? 'Victoire !' : 'Défaite…'}</div>
@@ -110,6 +113,33 @@ function PartieDojo({
         </Parchemin>
       )}
     </Table>
+  );
+}
+
+/** Indicateur « l'IA réfléchit » (au-dessus de sa main) : ce qu'elle est en train de décider. */
+function Reflexion({ state }: { state: GameState }) {
+  const quoi = state.pending?.[0]?.player === IA
+    ? 'choisit'
+    : state.window?.player === IA
+      ? state.window.kind === 'attack' ? 'pense à riposter' : 'pense à répondre'
+      : state.turn.firstPlayer ? 'réfléchit' : 'se prépare';
+  return (
+    <div
+      className="crep-etiquette"
+      role="status"
+      aria-live="polite"
+      style={{ position: 'absolute', left: 24, top: 122, padding: '4px 10px', fontSize: 12, zIndex: 30, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 6 }}
+    >
+      <style>{`
+        @keyframes dojo-point { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+        .dojo-point { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #f7c21b; animation: dojo-point 1.2s infinite; }
+        @media (prefers-reduced-motion: reduce) { .dojo-point { animation: none; opacity: 0.8; } }
+      `}</style>
+      <span>L'IA {quoi}</span>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="dojo-point" style={{ animationDelay: `${i * 0.2}s` }} />
+      ))}
+    </div>
   );
 }
 
