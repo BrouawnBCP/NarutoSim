@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — bandeau « Début du tour »</title>
+<style>
+/* Maquette du bandeau de début de tour : un parchemin (même papier et même rouleau que les menus de la
+   partie) se déroule sur toute la largeur, montre « Début du tour » 1 seconde, puis se rabat de l'autre
+   côté. Quatre variantes ; timings réglables en bas. Dessin original en CSS, sans image. */
+@font-face { font-family: 'Potta One'; src: url('../../node_modules/@fontsource/potta-one/files/potta-one-latin-400-normal.woff2') format('woff2'); }
+
+html, body { margin: 0; background: #1a1424; font-family: 'Potta One', sans-serif; color: #fff; }
+.page { width: 1280px; margin: 0 auto; }
+.ecran { width: 1280px; height: 720px; position: relative; overflow: hidden;
+  background: linear-gradient(180deg,#2a2140 0%,#4a3a62 40%,#7a5a78 75%,#9c7078 100%); }
+
+/* Table factice, pour juger le bandeau en situation. */
+.case { position: absolute; width: 74px; height: 104px; border-radius: 8px; border: 2px solid rgba(255,244,222,.22); background: rgba(20,14,22,.35); }
+.chakra { position: absolute; width: 40px; height: 56px; border-radius: 6px; background: #fff4de; border: 3px solid #f28a1d; }
+.barre { position: absolute; left: 0; top: 0; width: 1280px; height: 34px; background: #140e16; font-size: 15px; color: #fff4c4; padding: 6px 18px; box-sizing: border-box; }
+.voile { position: absolute; inset: 0; background: rgba(10,5,15,.0); pointer-events: none; transition: background .2s; }
+.voile.on { background: rgba(10,5,15,.35); }
+
+/* ---------- Le bandeau ---------- */
+.bandeau { position: absolute; left: 0; top: 296px; width: 1280px; height: 128px; pointer-events: none; }
+.papier {
+  position: absolute; inset: 0; box-sizing: border-box; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.55), transparent 60%),
+    linear-gradient(180deg, #fbf4de 0%, #f4e7c4 55%, #ead9ad 100%);
+  box-shadow: inset 0 0 0 5px #f8efd5, inset 0 0 0 7px rgba(107,90,58,.75), inset 0 0 18px rgba(140,110,60,.35);
+  filter: drop-shadow(0 10px 18px rgba(10,5,15,.55));
+  clip-path: inset(0 100% 0 0);
+  display: flex; align-items: center; justify-content: center; gap: 28px; color: #2b1b12;
+}
+.titre { font-size: 50px; line-height: 1; letter-spacing: 1px; }
+.titre b { color: #a3241c; font-weight: normal; }
+.sous { font-size: 16px; color: #6b5a3a; margin-top: 6px; }
+.sceau { width: 74px; height: 74px; border-radius: 10px; background: #a3241c; color: #fbf4de; font-size: 44px;
+  display: flex; align-items: center; justify-content: center; transform: rotate(-6deg); box-shadow: inset 0 0 0 3px #fbf4de, inset 0 0 0 5px #a3241c; opacity: 0; }
+.adverse .titre b { color: #2f6fc0; }
+.adverse .sceau { background: #2f6fc0; box-shadow: inset 0 0 0 3px #fbf4de, inset 0 0 0 5px #2f6fc0; }
+
+.rouleau {
+  position: absolute; top: -9px; bottom: -9px; width: 26px; left: -26px; border-radius: 8px;
+  background: linear-gradient(90deg, #8f6c12 0%, #d8b24a 22%, #f6dc84 42%, #e5c25a 62%, #b38b22 85%, #7c5a0c 100%);
+  box-shadow: 2px 0 6px rgba(60,40,10,.5); opacity: 0;
+}
+.rouleau::before, .rouleau::after { content: ''; position: absolute; left: -4px; right: -4px; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, #4a0f19 0%, #8d2434 25%, #c44a58 45%, #9b2a3a 70%, #4a0f19 100%); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.rouleau::before { top: -6px; } .rouleau::after { bottom: -6px; }
+
+/* ---------- Commandes ---------- */
+.commandes { padding: 14px 4px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.carte { background: #241a28; border: 2px solid #6b5a3a; border-radius: 12px; padding: 10px 12px; }
+.carte h3 { margin: 0 0 4px; font-size: 16px; color: #f7c21b; font-weight: normal; }
+.carte p { margin: 0 0 8px; font-size: 11px; color: #fff4de; line-height: 1.4; font-family: system-ui, sans-serif; }
+button { font: 13px 'Potta One'; padding: 5px 14px; border-radius: 9px; border: 2px solid #fff4de; background: transparent; color: #fff; cursor: pointer; }
+button.principal { background: linear-gradient(100deg,#c8341c,#e88a1a); border: 0; }
+.reglages { display: flex; gap: 18px; align-items: center; padding: 0 4px 18px; font-size: 12px; color: #fff4c4; }
+.reglages label { display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="ecran" id="ecran">
+    <div class="barre">Tour 3 · Toi · Règles auto</div>
+    <div id="table"></div>
+    <div class="voile" id="voile"></div>
+    <div class="bandeau" id="bandeau">
+      <div class="papier" id="papier">
+        <div class="sceau" id="sceau">番</div>
+        <div>
+          <div class="titre" id="titre"><b>Début</b> du tour</div>
+          <div class="sous" id="sous">Tour 3 · À toi de jouer</div>
+        </div>
+      </div>
+      <div class="rouleau" id="rg"></div>
+      <div class="rouleau" id="rd"></div>
+    </div>
+  </div>
+
+  <div class="commandes">
+    <div class="carte"><h3>A · Le rouleau traverse</h3><p>Le rouleau part de la gauche et déroule le papier jusqu'à droite. Après 1 s, un second rouleau balaie de gauche à droite et ré-enroule le papier, qui disparaît à droite.</p><button class="principal" onclick="jouer('A')">Jouer A</button></div>
+    <div class="carte"><h3>B · Ouverture au centre (retenue)</h3><p>Deux rouleaux partent du milieu et s'écartent jusqu'aux bords. Après 1 s, ils reviennent ensemble et se referment au milieu.</p><button class="principal" onclick="jouer('B')">Jouer B</button></div>
+    <div class="carte"><h3>C · Déroulé puis rabat plié</h3><p>Déroulé comme A. Après 1 s, la bande se plie d'un coup vers la droite (rabat en volume, comme une page qu'on tourne), sans second rouleau.</p><button class="principal" onclick="jouer('C')">Jouer C</button></div>
+    <div class="carte"><h3>D · Sceau d'encre</h3><p>Comme A, avec un sceau rouge 番 (« tour ») tamponné à l'arrivée et le titre qui s'écrit de gauche à droite. Plus marqué, un peu plus long à lire.</p><button class="principal" onclick="jouer('D')">Jouer D</button></div>
+  </div>
+  <div class="reglages">
+    <label><input type="checkbox" id="adverse" onchange="maj()"> Tour de l'adversaire (bleu, « Tour adverse »)</label>
+    <label>Déroulé <input type="range" id="vOuv" min="200" max="800" step="50" value="380"> <span id="tOuv"></span> ms</label>
+    <label>Pause <input type="range" id="vPause" min="500" max="2000" step="100" value="1000"> <span id="tPause"></span> ms</label>
+    <label>Rabat <input type="range" id="vFerm" min="200" max="800" step="50" value="340"> <span id="tFerm"></span> ms</label>
+    <label><input type="checkbox" id="voileOn" checked> Assombrir la table</label>
+  </div>
+</div>
+
+<script>
+// Table factice : cases et Chakra.
+const table = document.getElementById('table');
+for (const y of [258, 386]) for (let i = 0; i < 5; i++) table.insertAdjacentHTML('beforeend', `<div class="case" style="left:${440 + i * 84}px;top:${y - 52}px"></div>`);
+for (const y of [118, 520]) for (let i = 0; i < 5; i++) table.insertAdjacentHTML('beforeend', `<div class="case" style="left:${440 + i * 84}px;top:${y - 52}px"></div>`);
+for (const y of [44, 620]) for (let i = 0; i < 5; i++) table.insertAdjacentHTML('beforeend', `<div class="chakra" style="left:${530 + i * 50}px;top:${y}px"></div>`);
+
+// La scène fait 1280 px : on la réduit si la fenêtre est plus étroite.
+const ajuster = () => { document.querySelector('.page').style.zoom = Math.min(1, (innerWidth - 16) / 1280); };
+addEventListener('resize', ajuster);
+ajuster();
+const $ = (id) => document.getElementById(id);
+const L = 1280, R = 26;
+function maj() {
+  for (const k of ['Ouv', 'Pause', 'Ferm']) $('t' + k).textContent = $('v' + k).value;
+  const adv = $('adverse').checked;
+  $('bandeau').classList.toggle('adverse', adv);
+  $('titre').innerHTML = adv ? '<b>Tour</b> adverse' : '<b>Début</b> du tour';
+  $('sous').textContent = adv ? "Tour 4 · L'adversaire joue" : 'Tour 3 · À toi de jouer';
+}
+for (const k of ['Ouv', 'Pause', 'Ferm']) $('v' + k).oninput = maj;
+maj();
+
+let en = [];
+function stop() { en.forEach((a) => a.cancel()); en = []; }
+const anim = (el, kf, o) => { const a = el.animate(kf, { fill: 'forwards', ...o }); en.push(a); return a; };
+
+function jouer(v) {
+  stop();
+  const ouv = +$('vOuv').value, pause = +$('vPause').value, ferm = +$('vFerm').value;
+  const t2 = ouv + pause, fin = t2 + ferm;
+  const papier = $('papier'), rg = $('rg'), rd = $('rd'), sceau = $('sceau'), titre = $('titre');
+  const sortie = 'cubic-bezier(.2,.8,.2,1)', entree = 'cubic-bezier(.6,0,.8,.4)';
+  if ($('voileOn').checked) { $('voile').classList.add('on'); setTimeout(() => $('voile').classList.remove('on'), fin); }
+  // Rouleaux visibles seulement pendant l'animation.
+  const montrer = (el, de, a) => anim(el, [{ opacity: 0 }, { opacity: 1, offset: 0.02 }, { opacity: 1, offset: 0.98 }, { opacity: 0 }], { duration: a - de, delay: de });
+
+  if (v === 'A' || v === 'D' || v === 'C') {
+    // Déroulé de gauche à droite : le rouleau suit le bord du papier.
+    anim(papier, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: ouv, easing: sortie });
+    anim(rd, [{ transform: `translateX(${R}px)` }, { transform: `translateX(${L}px)` }], { duration: ouv, easing: sortie });
+    montrer(rd, 0, v === 'C' ? ouv + 120 : fin);
+    if (v !== 'C') {
+      // Rabat : un second rouleau balaie de gauche à droite et ré-enroule le papier.
+      anim(papier, [{ clipPath: 'inset(0 0 0 0%)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: ferm, delay: t2, easing: entree });
+      anim(rg, [{ transform: `translateX(${R}px)` }, { transform: `translateX(${L}px)` }], { duration: ferm, delay: t2, easing: entree });
+      montrer(rg, t2, fin);
+    } else {
+      // Rabat plié vers la droite.
+      anim(papier, [
+        { transform: 'perspective(900px) rotateY(0deg)', transformOrigin: '100% 50%', clipPath: 'inset(0 0 0 0)' },
+        { transform: 'perspective(900px) rotateY(-88deg)', transformOrigin: '100% 50%', clipPath: 'inset(0 0 0 0)', filter: 'brightness(.7) drop-shadow(0 10px 18px rgba(10,5,15,.55))' },
+      ], { duration: ferm, delay: t2, easing: entree });
+    }
+  } else if (v === 'B') {
+    // Deux rouleaux partent du centre.
+    anim(papier, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }], { duration: ouv, easing: sortie });
+    anim(rg, [{ transform: `translateX(${L / 2}px)` }, { transform: `translateX(0px)` }], { duration: ouv, easing: sortie });
+    anim(rd, [{ transform: `translateX(${L / 2 + R}px)` }, { transform: `translateX(${L}px)` }], { duration: ouv, easing: sortie });
+    // Rabat : les deux rouleaux reviennent ensemble et se referment au milieu (choix de l'utilisateur).
+    anim(papier, [{ clipPath: 'inset(0 0% 0 0%)' }, { clipPath: 'inset(0 50% 0 50%)' }], { duration: ferm, delay: t2, easing: entree });
+    anim(rg, [{ transform: 'translateX(0px)' }, { transform: `translateX(${L / 2}px)` }], { duration: ferm, delay: t2, easing: entree });
+    anim(rd, [{ transform: `translateX(${L}px)` }, { transform: `translateX(${L / 2 + R}px)` }], { duration: ferm, delay: t2, easing: entree });
+    montrer(rg, 0, fin);
+    montrer(rd, 0, fin);
+  }
+
+  // Sceau et écriture (D) ; sceau discret dans les autres variantes.
+  if (v === 'D') {
+    anim(sceau, [{ opacity: 0, transform: 'rotate(-6deg) scale(1.9)' }, { opacity: 1, transform: 'rotate(-6deg) scale(.92)', offset: .7 }, { opacity: 1, transform: 'rotate(-6deg) scale(1)' }], { duration: 260, delay: ouv * 0.6, easing: 'ease-out' });
+    anim(titre, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 380, delay: ouv * 0.55, easing: 'ease-out' });
+  } else {
+    anim(sceau, [{ opacity: 1, transform: 'rotate(-6deg)' }, { opacity: 1, transform: 'rotate(-6deg)' }], { duration: 1 });
+    anim(titre, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1 });
+  }
+}
+</script>
+</body>
+</html>

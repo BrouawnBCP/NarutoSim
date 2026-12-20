@@ -184,6 +184,9 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   « Activer [Activate: Main] », « Apparition EX » ; main → Personnages = `normalSummon` (ou EX), main → Soutiens = `setSupport`.
   **Journal** (20/12, demande de l'utilisateur) : encadré « Journal » à droite de la table (9 dernières entrées de `state.log`, repliable,
   état gardé dans localStorage `crep-journal`) ; en ligne, les refus « ⚠ » de l'adversaire n'y figurent pas.
+  **Bandeau de début de tour** (20/12, demande de l'utilisateur) : `src/ui/crepuscule/BandeauTour.tsx`, variante B de
+  `docs/maquettes/bandeau-tour.html` (parchemin des menus ouvert du milieu vers les bords par deux rouleaux, 1 s, refermé au milieu ;
+  durées dans `DUREES_BANDEAU` ; fondu si mouvement réduit). En ligne : seulement à ton tour ; en Libre : à chaque tour, couleur du camp.
   Le chantier B peut reprendre le style de ces panneaux.
   Correctif provisoire (20/12, D) : en ligne, l'attaquant ne voit plus les Soutiens adverses (pas de panneau chez lui, l'attaque se
   résout ; le défenseur peut annuler et riposter à la main) et « Voir le deck » est retiré du menu du deck adverse. Session moteur lancée

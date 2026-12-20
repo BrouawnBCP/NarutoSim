@@ -22,6 +22,7 @@ import {
   couleurCarte, CREAM, defDe, DOS, FOND_CARTE, fondVie, INK, JAUNE, ligneTypes, MOMENTS, monogramme, nomAffiche,
   prenom, soutienDe, teinteDos, teinteVie, textesDe, conditionDe, VERT,
 } from './cartes';
+import { BandeauTour } from './BandeauTour';
 import { Scene, useScene } from './Scene';
 import { useAnimationsCartes } from './animations';
 import { imageCarte, imageDos } from './images';
@@ -186,6 +187,18 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   const [pile, setPile] = useState<{ joueur: PlayerId; zone: ZoneId } | null>(null);
   const [attaque, setAttaque] = useState<Attaque | null>(null);
   const [choix, setChoix] = useState<ChoixLocal | null>(null);
+  // Bandeau « Début du tour » : à chaque nouveau tour (pas à la reprise d'une partie, ni après Annuler).
+  // En ligne, seulement pour ton tour ; en Libre, pour chaque camp.
+  const [bandeau, setBandeau] = useState<{ tour: number; joueur: PlayerId } | null>(null);
+  const dernierTour = useRef(state.turn.number);
+  useEffect(() => {
+    const n = state.turn.number;
+    if (state.turn.firstPlayer && n > dernierTour.current && (!enLigne || state.turn.activePlayer === MOI)) {
+      setBandeau({ tour: n, joueur: state.turn.activePlayer });
+    }
+    dernierTour.current = n;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.turn.number]);
   const [journalOuvert, setJournalOuvertBrut] = useState(() => localStorage.getItem('crep-journal') !== 'ferme');
   const setJournalOuvert = (v: boolean) => {
     localStorage.setItem('crep-journal', v ? 'ouvert' : 'ferme');
@@ -1633,6 +1646,21 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       {journal}
       {panneauReponse}
       {panneauChoix}
+      {bandeau && (() => {
+        const p = bandeau.joueur;
+        const miroir = prenom(leaderDef(MOI)) === prenom(leaderDef(LUI));
+        const camp = `${prenom(leaderDef(p))}${miroir ? (p === MOI ? ' (bas)' : ' (haut)') : ''}`;
+        return (
+          <BandeauTour
+            key={bandeau.tour}
+            accent="Début"
+            titre="du tour"
+            sous={enLigne ? `Tour ${bandeau.tour} · À toi de jouer` : `Tour ${bandeau.tour} · ${camp}`}
+            couleur={couleurJoueur(p) === 'blue' ? '#2f6fc0' : '#a3241c'}
+            onFin={() => setBandeau(null)}
+          />
+        );
+      })()}
       {maMain}
 
       {/* Aide : à droite de la main (qui occupe 290 → 990 en bas). */}
