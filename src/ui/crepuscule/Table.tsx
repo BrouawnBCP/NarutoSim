@@ -220,7 +220,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   const def = (uid: string | undefined) => defDe(carte(uid)?.cardId);
   const zones = (p: PlayerId) => state.players[p].zones;
   const leaderDef = (p: PlayerId) => def(zones(p).leader[0]) ?? defDe(state.lobby.decks[p]?.leader);
-  const couleurJoueur = (p: PlayerId) => leaderDef(p)?.color;
+  // Couleur du camp selon le côté de la table, quel que soit le Leader (miroir compris) : toi en bas rouge, l'adversaire en haut bleu.
+  const couleurJoueur = (p: PlayerId): 'red' | 'blue' => (p === MOI ? 'red' : 'blue');
 
   // ----- Mode assisté : actions du moteur (combat, Soutiens, capacités, EX) -----
 
