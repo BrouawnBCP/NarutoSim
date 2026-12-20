@@ -1,6 +1,6 @@
 // Déploiement Cloudflare (Workers, fichiers statiques) : le site est reconstruit à chaque push.
-// Les variables Supabase (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) se règlent dans
-// Cloudflare → projet → Settings → Build → Variables and secrets (jamais dans ce fichier).
+// Variables de build (Cloudflare → projet → Settings → Build → Variables and secrets, jamais ici) :
+// VITE_CARTES_URL (images des cartes), plus tard VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY.
 {
   "name": "narutosimu",
   "compatibility_date": "2025-09-01",
