@@ -406,15 +406,18 @@ function jusquAuCalme(state: GameState, moi: PlayerId, profondeur: number, fin: 
       if (refuse(s, suivant)) break;
       s = suivant;
     } else if (s.window) {
-      s = applyAction(s, { type: 'passResponse', player: s.window.player });
+      // Difficile, si réglé : l'adversaire répond avec les cartes qu'on lui prête dans ce monde.
+      const qui = s.window.player;
+      let a: GameAction | null = null;
+      if (fin && profondeur === 0 && qui !== moi && R.reponsesAdverses) a = meilleurCoup(s, qui, 1, () => 0.5, 0, false);
+      const suivant = applyAction(s, a ?? { type: 'passResponse', player: qui });
+      s = refuse(s, suivant) ? applyAction(s, { type: 'passResponse', player: qui }) : suivant;
     } else break;
   }
   return s;
 }
 
 /** Gestes de la phase principale que le niveau difficile prolonge jusqu'à la fin du tour. */
-const PROFONDEUR_TOUR = 5;
-
 const GESTES_DU_TOUR: readonly GameAction['type'][] = ['normalSummon', 'summonEx', 'setSupport', 'activateSupport', 'activateAbility', 'declareAttack', 'recovery'];
 
 /**
@@ -426,7 +429,7 @@ function suiteDuTour(state: GameState, moi: PlayerId): { note: number; fin: Game
   let s = state;
   let note = evaluer(s, moi, true);
   let fin = s;
-  for (let i = 0; i < PROFONDEUR_TOUR; i++) {
+  for (let i = 0; i < R.profondeurTour; i++) {
     if (s.gameOver || s.turn.activePlayer !== moi || !isOpenState(s)) break;
     const a = meilleurCoup(s, moi, 1, () => 0.5, 0, true);
     if (!a || a.type === 'endTurn') break;
@@ -513,12 +516,35 @@ function tourAdverse(state: GameState, moi: PlayerId): GameState {
   return s;
 }
 
-/** Réglages de la recherche selon le niveau. */
-const RECHERCHE: Record<NiveauIA, { mondes: number; plans: number }> = {
-  facile: { mondes: 1, plans: 0 },
-  normal: { mondes: 1, plans: 0 },
-  difficile: { mondes: 2, plans: 3 },
-};
+/** Réglages de la recherche (niveau difficile ; réglés par scripts/nuit-ia.mjs). */
+export interface Recherche {
+  /** Mondes possibles tirés pour noter chaque coup. */
+  mondes: number;
+  /** Meilleurs plans prolongés par le tour adverse simulé (0 = aucun). */
+  plans: number;
+  /** Gestes prévus après le coup essayé, dans le même tour. */
+  profondeurTour: number;
+  /** Part de la note du tour en cours gardée à côté de celle d'après le tour adverse. */
+  poidsCourant: number;
+  /** L'adversaire répond (riposte, annulation) avec les cartes qu'on lui prête dans chaque monde. */
+  reponsesAdverses: boolean;
+  /** Mulligan si la main a moins de ce nombre de Personnages qui apparaissent normalement. */
+  mulliganMin: number;
+}
+
+export const RECHERCHE_DIFFICILE: Readonly<Recherche> = Object.freeze({
+  mondes: 2,
+  plans: 3,
+  profondeurTour: 5,
+  poidsCourant: 0.25,
+  reponsesAdverses: false,
+  mulliganMin: 2,
+});
+
+const RECHERCHE_SIMPLE: Readonly<Recherche> = Object.freeze({ ...RECHERCHE_DIFFICILE, mondes: 1, plans: 0, reponsesAdverses: false });
+
+/** Recherche en vigueur pendant un appel à `choisirAction`. */
+let R: Readonly<Recherche> = RECHERCHE_SIMPLE;
 
 /**
  * Décision au sommet : chaque coup permis est noté dans quelques mondes possibles (moyenne) ; au
@@ -529,7 +555,7 @@ function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasa
   const legales = actionsLegales(state, moi);
   if (!legales.length) return null;
   if (legales.length === 1) return legales[0];
-  const { mondes: nm, plans } = RECHERCHE[niveau];
+  const { mondes: nm, plans } = R;
   const fin = niveau === 'difficile';
   const bruit = niveau === 'facile' ? 6 : 0;
   const mondes = Array.from({ length: nm }, () => monde(state, moi, hasard));
@@ -553,7 +579,7 @@ function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasa
     if (r.n === -Infinity) continue;
     const apres = r.fins.map((f) => evaluer(tourAdverse(f, moi), moi, false));
     // La note du tour en cours compte encore un peu (le monde tiré au hasard est bruité).
-    const n = apres.reduce((t, v) => t + v, 0) / apres.length + 0.25 * r.n + (r.a.type === 'endTurn' ? 0.5 : 0);
+    const n = apres.reduce((t, v) => t + v, 0) / apres.length + R.poidsCourant * r.n + (r.a.type === 'endTurn' ? 0.5 : 0);
     if (n > note) {
       note = n;
       meilleur = r;
@@ -571,7 +597,7 @@ function bonneMain(state: GameState, moi: PlayerId): boolean {
     const def = cardDef(state.cards[u].cardId);
     return isCharacter(def) && !isEx(def);
   }).length;
-  return n >= 2;
+  return n >= R.mulliganMin;
 }
 
 /**
@@ -583,14 +609,16 @@ export function choisirAction(
   moi: PlayerId,
   niveau: NiveauIA = 'normal',
   hasard: Hasard = Math.random,
-  profil?: Readonly<Profil>,
+  options: { profil?: Readonly<Profil>; recherche?: Partial<Recherche> } = {},
 ): GameAction | null {
-  const avant = P;
-  P = profil ?? (niveau === 'difficile' ? PROFIL_DIFFICILE : PROFIL_BASE);
+  const avant = [P, R] as const;
+  const difficile = niveau === 'difficile';
+  P = options.profil ?? (difficile ? PROFIL_DIFFICILE : PROFIL_BASE);
+  R = { ...(difficile ? RECHERCHE_DIFFICILE : RECHERCHE_SIMPLE), ...options.recherche };
   try {
     return choisirAvecProfil(state, moi, niveau, hasard);
   } finally {
-    P = avant;
+    [P, R] = avant;
   }
 }
 

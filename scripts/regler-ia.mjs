@@ -58,7 +58,7 @@ function partie(seed, profils, decks) {
   s = E.applyAction(s, { type: 'lockDeck', player: 'p2', locked: E.demoLockedDeck(decks[1], seed * 7 + 2) });
   s = E.applyAction(s, { type: 'rollDice', p1: seed % 2 ? 6 : 1, p2: seed % 2 ? 1 : 6 });
   for (let i = 0; i < 3000 && !s.gameOver; i++) {
-    const a = E.choisirAction(s, 'p1', 'difficile', hasard, profils.p1) ?? E.choisirAction(s, 'p2', 'difficile', hasard, profils.p2);
+    const a = E.choisirAction(s, 'p1', 'difficile', hasard, { profil: profils.p1 }) ?? E.choisirAction(s, 'p2', 'difficile', hasard, { profil: profils.p2 });
     if (!a) break;
     s = E.applyAction(s, a);
   }
