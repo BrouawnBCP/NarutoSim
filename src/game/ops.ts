@@ -57,16 +57,29 @@ export function lose(state: GameState, loser: PlayerId, reason: string): void {
   log(state, null, `🏆 ${state.players[winner].name} gagne la partie (${reason})`);
 }
 
-/** Pioche ; en mode assisté, piocher dans un deck vide fait perdre (RULES.deckOutLoses). */
+/** Pioche ; en mode assisté, piocher dans un deck vide fait perdre si RULES.deckOut vaut `drawFromEmpty`. */
 export function drawCards(state: GameState, player: PlayerId, count: number): number {
   const zones = state.players[player].zones;
   const drawn = zones.deck.splice(0, Math.max(0, count));
   for (const uid of drawn) state.cards[uid].faceUp = false;
   zones.hand.push(...drawn);
-  if (drawn.length < count && state.settings.assisted && resolveRules(state.settings.rules).deckOutLoses) {
+  if (drawn.length < count && state.settings.assisted && resolveRules(state.settings.rules).deckOut === 'drawFromEmpty') {
     lose(state, player, 'deck vide');
   }
   return drawn.length;
+}
+
+/**
+ * Mode assisté, partie commencée, RULES.deckOut = `emptyDeck` : le joueur dont le deck est vide perd
+ * (le joueur actif d'abord si les deux le sont). Vérifié après chaque action.
+ */
+export function checkDeckOut(state: GameState): void {
+  if (state.gameOver || !state.settings.assisted || !state.turn.firstPlayer) return;
+  if (resolveRules(state.settings.rules).deckOut !== 'emptyDeck') return;
+  const active = state.turn.activePlayer;
+  for (const p of [active, opponentOf(active)]) {
+    if (!state.players[p].zones.deck.length) return lose(state, p, 'deck vide');
+  }
 }
 
 export function setLife(state: GameState, player: PlayerId, value: number): void {

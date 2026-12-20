@@ -43,8 +43,13 @@ export interface RulesConfig {
   supportFromFieldCharacter: boolean;
   /** Une apparition EX consomme-t-elle la carte Apparition ? */
   exUsesSummonCard: boolean;
-  /** Piocher dans un deck vide fait perdre la partie. */
-  deckOutLoses: boolean;
+  /**
+   * Défaite par deck vide : dès que son deck tombe à 0 carte (`emptyDeck`, Jump Festa 2027), en piochant
+   * dans un deck vide (`drawFromEmpty`, comme OPSimu) ou jamais (`off`).
+   */
+  deckOut: 'emptyDeck' | 'drawFromEmpty' | 'off';
+  /** Vies ajoutées à celles du Leader du second joueur au début de la partie (Jump Festa 2027 : +2). */
+  secondPlayerLifeBonus: number;
   /** Vie d'un Leader dont la carte n'indique rien. */
   defaultLife: number;
   /** Un gain de Vie (Karin) ne dépasse pas la Vie de départ. */
@@ -56,9 +61,9 @@ export interface RulesConfig {
 export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
   deckSize: 50,
   demoDeckSize: 30,
-  copyLimit: 3,
+  copyLimit: 4,
   handSize: 5,
-  mulligan: 'secondOnly',
+  mulligan: 'both',
   firstTurnDraw: { first: 1, second: 2 },
   drawPerTurn: 2,
   firstTurnAttack: false,
@@ -72,7 +77,8 @@ export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
   supportFromHand: { ownTurnOnly: true, timings: ['yourMain', 'quick'] },
   supportFromFieldCharacter: false,
   exUsesSummonCard: false,
-  deckOutLoses: true,
+  deckOut: 'emptyDeck',
+  secondPlayerLifeBonus: 2,
   defaultLife: 15,
   lifeCapAtStart: false,
   attackRestedOnly: true,
@@ -82,7 +88,7 @@ export const RULES: Readonly<RulesConfig> = Object.freeze<RulesConfig>({
 export const RULES_RELIABILITY: Readonly<Record<keyof RulesConfig, Reliability>> = Object.freeze({
   deckSize: 'O',
   demoDeckSize: 'D',
-  copyLimit: 'C',
+  copyLimit: 'D',
   handSize: 'D',
   mulligan: 'D',
   firstTurnDraw: 'C',
@@ -98,7 +104,8 @@ export const RULES_RELIABILITY: Readonly<Record<keyof RulesConfig, Reliability>>
   supportFromHand: 'C',
   supportFromFieldCharacter: '?',
   exUsesSummonCard: 'C',
-  deckOutLoses: '?',
+  deckOut: 'D',
+  secondPlayerLifeBonus: 'D',
   defaultLife: '?',
   lifeCapAtStart: '?',
   attackRestedOnly: 'D',

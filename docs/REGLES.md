@@ -2,6 +2,10 @@
 
 Mise à jour : 20 décembre 2026. Aucun livret officiel n'existe encore (sortie mondiale le 26 juin 2027).
 Le dossier de recherche complet, avec les sources : https://claude.ai/artifact/JcvzSvfneU5MtwMsruCQCp
+Règles de la démo Jump Festa 2027 (photos des écrans d'explication du stand Bandai, version de développement) :
+https://narukama.jp/demo-rules-walkthrough/ (19/12/2026) et https://narukama.jp/rules-how-to-play/ ; comparées le 20/12,
+écarts appliqués (marqués **[JF]**, comptés comme [D]) : 4 exemplaires, +2 Vies au second joueur, mulligan pour les deux,
+défaite quand le deck tombe à 0.
 
 Fiabilité notée entre crochets :
 - **[O]** officiel (site Bandai, bande-annonce, texte imprimé sur les cartes ou sur le tapis de la Gen Con) ;
@@ -14,7 +18,7 @@ Le texte d'une carte prime toujours sur ces règles.
 ## 1. Matériel
 
 - 1 Leader, un deck de 50 cartes (Personnages et Personnages EX), 5 cartes Chakra, 1 carte Apparition (« Summon card ») [O].
-- Tous les Personnages ont la couleur du Leader [O]. Au plus 3 exemplaires d'une même carte [C].
+- Tous les Personnages ont la couleur du Leader [O]. Au plus 4 exemplaires d'un même numéro de carte [JF] (3 selon The Lookout).
 - Mode démo : decks de 30 cartes, 10 cartes × 3 (`data/cards.json`, `decks`) [D].
 - Vie du Leader : lue sur la carte (15 sur les deux Leaders connus) [O]. La Vie est un compteur, pas des cartes.
 
@@ -33,15 +37,17 @@ Le texte d'une carte prime toujours sur ces règles.
 ## 3. Mise en place
 
 1. Mélanger, poser Leader, Chakra (face visible) et carte Apparition.
-2. Désigner le premier joueur (dés, comme OPSimu) [?].
+2. Désigner le premier joueur : pierre-feuille-ciseaux, le gagnant choisit [JF] (dés dans le simulateur, même effet).
 3. Chacun pioche 5 cartes [D][C].
-4. Seul le second joueur peut faire un mulligan : toute la main, une fois [D][C].
+4. Chaque joueur peut faire un mulligan, une fois : toute la main remélangée dans le deck, 5 nouvelles cartes [JF]
+   (le texte ne restreint pas au second joueur ; The Lookout disait « second joueur seulement »).
+5. Le second joueur commence avec **+2 Vies** (17 avec un Leader à 15) [JF].
 
 ## 4. Tour : Refresh → Draw → Main → End [O, tapis]
 
 1. **Refresh** : redresser ses cartes inclinées (Personnages, Leader, Apparition). Les Chakra ne se retournent **pas** [O][C].
    (Les dégâts des Personnages se sont effacés à la fin du tour précédent, voir End.)
-2. **Draw** : 1 carte pour le premier joueur à son premier tour, 2 pour le second à son premier tour, puis 2 pour tous [C].
+2. **Draw** : 1 carte pour le premier joueur à son premier tour, 2 pour le second à son premier tour, puis 2 pour tous [C], confirmé par la démo [JF].
 3. **Main**, dans l'ordre voulu :
    - une apparition normale par tour : incliner la carte Apparition, poser un Personnage de la main (gratuit) [O] ;
    - poser des cartes face cachée en Support Area (pas de limite par tour hors le plafond de 5) [C] ;
@@ -177,16 +183,16 @@ Numérotation : exburst.dev donne N-010 = Hinata et N-018 = Karin, l'inverse de 
 ## 9. Fin de partie
 
 - Victoire quand la Vie du Leader adverse tombe à 0 [O].
-- Défaite si l'on doit piocher dans un deck vide [?] (choix par défaut, comme OPSimu).
+- Défaite quand son deck tombe à **0 carte** [JF] : vérifié après chaque action, en mode assisté. Moment exact non écrit.
 
 ## 10. Réglages du moteur (`RULES`)
 
 | Clé | Défaut | Fiabilité |
 | --- | --- | --- |
 | `deckSize` | 50 (30 en mode démo) | O / D |
-| `copyLimit` | 3 | C |
+| `copyLimit` | 4 | JF |
 | `handSize` | 5 | D C |
-| `mulligan` | `secondOnly` | D C |
+| `mulligan` | `both` (avant : `secondOnly`) | JF |
 | `firstTurnDraw` | premier joueur 1, second 2 | C |
 | `drawPerTurn` | 2 | D C |
 | `firstTurnAttack` | `false` | D C |
@@ -197,6 +203,7 @@ Numérotation : exburst.dev donne N-010 = Hinata et N-018 = Karin, l'inverse de 
 | `supportFromHand` | son tour, `yourMain` et `quick` | C |
 | `supportFromFieldCharacter` | `false` | ? |
 | `exUsesSummonCard` | `false` | C |
-| `deckOutLoses` | `true` | ? |
+| `deckOut` | `emptyDeck` (deck à 0 ; `drawFromEmpty` = piocher dans un deck vide, `off`) | JF |
+| `secondPlayerLifeBonus` | 2 | JF |
 | `lifeCapAtStart` | `false` (un gain de Vie peut dépasser 15) | ? |
 | `attackRestedOnly` | `true` (un Personnage adverse doit être incliné pour être attaqué) | D |

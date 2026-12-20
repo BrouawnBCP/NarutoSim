@@ -16,7 +16,7 @@ import { shuffled } from './random';
 import { checkAction, drawCountFor, mayMulligan, opponentOf, rulesOf } from '../rules';
 import { activateAbility, activateSupport, continueBattle, declareAttack, passResponse, summonEx } from './combat';
 import { fireTrigger, resolveChoice } from './effects';
-import { addDamage, chakraLocked, drawCards, log, lose, removeFromZones, resetCard, setLife } from './ops';
+import { addDamage, chakraLocked, checkDeckOut, drawCards, log, lose, removeFromZones, resetCard, setLife } from './ops';
 import { cardName, findCardLocation } from './queries';
 import {
   HIDDEN_ZONES,
@@ -146,6 +146,14 @@ function startIfReady(state: GameState): void {
 
 function beginGame(state: GameState, first: PlayerId, at?: number): void {
   state.turn = { number: 0, activePlayer: first, phase: 'main', firstPlayer: first, startedAt: at };
+  // Le second joueur commence avec des Vies en plus (RULES.secondPlayerLifeBonus).
+  const bonus = rulesOf(state).secondPlayerLifeBonus;
+  const second = state.players[opponentOf(first)];
+  if (bonus) {
+    second.life += bonus;
+    second.lifeMax += bonus;
+    log(state, second.id, `joue en second : +${bonus} Vies (${second.life})`);
+  }
   if (state.settings.assisted) startTurn(state, first, at);
   else state.turn.number = 1;
 }
@@ -169,6 +177,7 @@ function rollDice(state: GameState, p1: number, p2: number): GameState {
 
 export function applyAction(previous: GameState, action: GameAction): GameState {
   const state = applyActionCore(previous, action);
+  checkDeckOut(state);
   // Une carte en main reste secrète, même après un effet qui l'a montrée.
   for (const p of PLAYER_IDS) {
     for (const uid of state.players[p].zones.hand) state.cards[uid].faceUp = false;
@@ -218,7 +227,7 @@ function applyActionCore(previous: GameState, action: GameAction): GameState {
       if (!lobby?.dice || lobby.startingPlayer || action.player !== lobby.dice.first) break;
       lobby.startingPlayer = action.first;
       log(state, action.player, action.first === action.player ? 'choisit de commencer' : `laisse ${state.players[action.first].name} commencer`);
-      // Joueurs sans droit au mulligan (par défaut : le premier joueur) : main gardée d'office.
+      // Joueurs sans droit au mulligan (selon RULES.mulligan) : main gardée d'office.
       for (const p of PLAYER_IDS) {
         if (!mayMulligan(state, p)) lobby.mulligan = { ...lobby.mulligan, [p]: 'kept' };
       }
@@ -229,7 +238,7 @@ function applyActionCore(previous: GameState, action: GameAction): GameState {
     case 'mulligan': {
       const lobby = state.lobby;
       if (!lobby?.dice || !lobby.startingPlayer || lobby.mulligan?.[action.player]) break; // Une seule décision.
-      if (action.redraw && !mayMulligan(state, action.player)) return refuse(state, action.player, 'seul le second joueur peut faire un mulligan');
+      if (action.redraw && !mayMulligan(state, action.player)) return refuse(state, action.player, 'pas de mulligan pour ce joueur');
       const zones = state.players[action.player].zones;
       if (action.redraw) {
         const handSize = zones.hand.length;

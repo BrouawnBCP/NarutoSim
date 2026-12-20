@@ -74,8 +74,10 @@ const lastLog = (s) => s.log[s.log.length - 1]?.text ?? '';
 const refused = (before, after) => after.log.length > before.log.length && lastLog(after).startsWith('⚠');
 
 /** Partie solo : les deux decks de démo posés, mains piochées. `assisted` : mode assisté. */
-function soloGame({ assisted = false, seed = 1 } = {}) {
+function soloGame({ assisted = false, seed = 1, lifeBonus = 0 } = {}) {
   let s = E.createInitialState({ p1: 'Alice', p2: 'Bob' });
+  // Les tests de combat comptent 15 Vies des deux côtés : bonus du second joueur coupé (testé à part).
+  s = apply(s, { type: 'setSettings', settings: { rules: { secondPlayerLifeBonus: lifeBonus } } });
   if (assisted) s = apply(s, { type: 'setSettings', settings: { assisted: true } });
   const naruto = E.demoLockedDeck('demo-naruto', seed);
   const sasuke = E.demoLockedDeck('demo-sasuke', seed + 1);
@@ -141,7 +143,9 @@ it('RULES : réglages par défaut de docs/REGLES.md, surchargeables par table', 
   assert.equal(E.RULES.handSize, 5);
   assert.equal(E.RULES.drawPerTurn, 2);
   assert.deepEqual(E.RULES.firstTurnDraw, { first: 1, second: 2 });
-  assert.equal(E.RULES.mulligan, 'secondOnly');
+  assert.equal(E.RULES.mulligan, 'both');
+  assert.equal(E.RULES.copyLimit, 4);
+  assert.equal(E.RULES.secondPlayerLifeBonus, 2);
   assert.equal(E.RULES_RELIABILITY.supportFromFieldCharacter, '?');
   assert.throws(() => { E.RULES.handSize = 7; });
   let s = E.createInitialState({ p1: 'A', p2: 'B' });
@@ -153,15 +157,16 @@ it('RULES : réglages par défaut de docs/REGLES.md, surchargeables par table', 
 
 // ---------- Avant-partie ----------
 
-it('avant-partie : dés, 5 cartes chacun, seul le second joueur peut faire un mulligan', () => {
+it('avant-partie : dés, 5 cartes chacun, mulligan pour les deux joueurs, +2 Vies au second', () => {
   let s = roomGame();
   assert.equal(zones(s, 'p1').hand.length, 5);
   assert.equal(zones(s, 'p2').hand.length, 5);
-  assert.equal(s.lobby.mulligan.p1, 'kept', 'le premier joueur garde sa main d\'office');
+  assert.equal(s.lobby.mulligan.p1, undefined, 'le premier joueur décide aussi');
   assert.ok(E.notStarted(s));
   const before = s;
-  s = apply(s, { type: 'mulligan', player: 'p1', redraw: true, seed: 5 });
+  s = apply(s, { type: 'mulligan', player: 'p1', redraw: false, seed: 5 });
   assert.equal(s.lobby.mulligan.p1, 'kept');
+  assert.ok(E.notStarted(s));
   const oldHand = [...zones(s, 'p2').hand];
   s = apply(s, { type: 'mulligan', player: 'p2', redraw: true, seed: 5 });
   assert.equal(s.lobby.mulligan.p2, 'redrawn');
@@ -171,6 +176,8 @@ it('avant-partie : dés, 5 cartes chacun, seul le second joueur peut faire un mu
   assert.ok(!E.notStarted(s));
   assert.equal(s.turn.firstPlayer, 'p1');
   assert.equal(s.turn.number, 1);
+  assert.equal(s.players.p1.life, 15);
+  assert.equal(s.players.p2.life, 17, 'le second joueur commence avec +2 Vies');
   assert.ok(before.log.length > 0);
 });
 
@@ -184,7 +191,7 @@ it('avant-partie : une seule décision de mulligan', () => {
 // ---------- Pioche et tours (mode assisté) ----------
 
 it('pioche : premier joueur 1 carte à son premier tour, second 2, puis 2 par tour', () => {
-  let s = apply(roomGame({ assisted: true }), { type: 'mulligan', player: 'p2', redraw: false, seed: 1 });
+  let s = apply(roomGame({ assisted: true }), { type: 'mulligan', player: 'p1', redraw: false, seed: 1 }, { type: 'mulligan', player: 'p2', redraw: false, seed: 1 });
   assert.equal(s.turn.phase, 'main');
   assert.equal(zones(s, 'p1').hand.length, 6, 'premier tour du premier joueur : +1');
   s = apply(s, { type: 'endTurn', player: 'p1' });
@@ -206,15 +213,21 @@ it('pioche manuelle (bac à sable) et fin de tour de l\'autre refusée en mode a
   assert.equal(b.turn.activePlayer, 'p1');
 });
 
-it('deck vide : piocher fait perdre en mode assisté, pas en bac à sable', () => {
+it('deck vide : perdu dès que le deck tombe à 0 en mode assisté, pas en bac à sable', () => {
   let sandbox = soloGame();
   sandbox = apply(sandbox, { type: 'draw', player: 'p1', count: 40 });
   assert.equal(sandbox.gameOver, undefined);
   assert.equal(zones(sandbox, 'p1').deck.length, 0);
   let s = soloGame({ assisted: true });
-  s = apply(s, { type: 'mill', player: 'p2', count: 25 });
-  s = apply(s, { type: 'endTurn', player: 'p1' });
-  assert.equal(s.gameOver?.winner, 'p1');
+  s = apply(s, { type: 'mill', player: 'p2', count: 24 });
+  assert.equal(s.gameOver, undefined);
+  s = apply(s, { type: 'mill', player: 'p2', count: 1 });
+  assert.equal(s.gameOver?.winner, 'p1', 'deck à 0 : défaite immédiate');
+  let o = apply(soloGame({ assisted: true }), { type: 'setSettings', settings: { rules: { deckOut: 'drawFromEmpty' } } });
+  o = apply(o, { type: 'mill', player: 'p2', count: 25 });
+  assert.equal(o.gameOver, undefined);
+  o = apply(o, { type: 'endTurn', player: 'p1' });
+  assert.equal(o.gameOver?.winner, 'p1', 'ancien réglage : défaite en piochant dans un deck vide');
 });
 
 // ---------- Chakra ----------
