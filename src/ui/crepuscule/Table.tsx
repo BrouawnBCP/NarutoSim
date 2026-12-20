@@ -1204,7 +1204,22 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
                   activerSoutien(o.uid);
                 }}
               >
-                <span className="crep-cout">{o.d.supportCost ?? 0}</span>
+                {/* Aperçu de la carte, coût en Chakra en petit sceau dans le coin (survol = fiche complète). */}
+                <span
+                  onPointerEnter={() => setSurvol(o.uid)}
+                  onPointerLeave={() => setSurvol((v) => (v === o.uid ? null : v))}
+                  style={{
+                    position: 'relative', flexShrink: 0, width: 44, height: 62, margin: '3px 4px 3px 0',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: CREAM,
+                    background: fondImage(imageCarte(o.d.id), couleurCarte(o.d)), border: '2px solid ' + CREAM,
+                    borderRadius: 2, boxShadow: '0 1px 4px rgba(0,0,0,.45)',
+                  }}
+                >
+                  {!imageCarte(o.d.id) && monogramme(o.d)}
+                  <span className="crep-cout" style={{ position: 'absolute', top: -5, right: -7, width: 18, height: 18, fontSize: 11 }}>
+                    {o.d.supportCost ?? 0}
+                  </span>
+                </span>
                 <span style={{ fontSize: 12, flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.d.support!.name}</span>
                 <span className="crep-panneau-note" style={{ fontSize: 10, flexShrink: 0 }}>{depuisMain ? 'main' : nomAffiche(o.d)}</span>
               </button>

@@ -205,6 +205,8 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   pour l'automatisation des règles et `state.battle`.
 - [A → B] **Table.tsx touché par A** (demande de l'utilisateur, 21/12), 3 lignes dans `deposer` : le Leader ne se déplace plus (il ne fait
   qu'attaquer), rien ne se pose sur la zone du Leader, une carte ne va que dans les zones de son propriétaire (sinon elle revient). Vaut aussi en bac à sable.
+  Panneaux « Riposte ! » / « Réponse ? » (21/12, demande de l'utilisateur) : chaque Soutien proposé montre une miniature de la carte (44×62,
+  survol = fiche) avec le coût en petit sceau `crep-cout` dans le coin, à la place du sceau seul.
   Petite coquille vue au passage : « Toi commences » / « Toi choisit qui commence » dans l'avant-partie de Libre (nom « Toi » + verbe).
 - [A → D] Nouvelles formes d'état et d'actions (`GameState.chain`, `players[p].life`, plus de DON!! ni de cartes de Vie) :
   `net/` et `legacy-op/game/replay.ts` seront à adapter au moment de brancher la salle sur le nouveau moteur.
