@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import type { GameAction } from '../../game/actions';
 import { newSeed } from '../../game/actions';
 import { demoLockedDeck, isEx } from '../../game/catalog';
-import { cardRules, targetCandidates, type TargetSpec } from '../../game/effects';
+import { cardRules, hasRush, targetCandidates, type TargetSpec } from '../../game/effects';
 import { dispatch, undo, createSession, type Session } from '../../game/history';
 import { createInitialState, currentPower, findCardLocation } from '../../game/reducer';
 import type { GameState, PlayerId, ZoneId } from '../../game/types';
@@ -635,6 +635,10 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     img?: string;
     /** Case vide : kanji de la zone en filigrane (style « sceau à l'encre »). */
     vide?: string;
+    /** Filtre CSS (carte grisée quand elle ne peut pas attaquer). */
+    filtre?: string;
+    /** Pastille posée sous la carte. */
+    badge?: ReactNode;
   }
 
   const fondImage = (url: string | undefined, sinon: string) => (url ? `center / cover no-repeat url("${url}"), ${sinon}` : sinon);
@@ -719,6 +723,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       cle: uid, w: 74, h: 104, bg: couleurCarte(d), bd: moi ? '3px solid #f7c21b' : '3px solid ' + CREAM,
       sh: moi || uid === choisie ? '0 0 18px rgba(247,194,27,.8)' : undefined, glyph: monogramme(d), gs: 26,
       txt: `${prenom(d)} · Leader`, tf: c.rested ? 'rotate(90deg) scale(.78)' : 'none',
+      ...(etatAttaque(uid) === 'effet' ? { filtre: GRIS, badge: badgeAttaque('effet'), titre: TITRE_ATTAQUE.effet } : {}),
       props: { ...gestes(uid, basculer(uid), true), 'data-drop': `${p}|leader` }, img: imageCarte(c.cardId),
     };
   };
@@ -746,7 +751,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       style={{
         width: f.w, height: f.h, boxSizing: 'border-box', borderRadius: grand ? 8 : 6, background: it.bg, border: it.bd, flexShrink: 0,
         transform: it.tf ?? 'none', boxShadow: it.sh ?? 'none', color: it.fg ?? CREAM, display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center', gap: 2, transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s',
+        alignItems: 'center', justifyContent: 'center', gap: 2, transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s, filter .3s', filter: it.filtre,
         overflow: it.img ? 'hidden' : undefined, textShadow: it.bg.includes('url(') ? '0 0 4px #140e16, 0 0 8px #140e16' : undefined,
       }}
     >
@@ -781,7 +786,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     // Ta moitié : chefs à gauche, piles à droite ; l'adversaire en miroir.
     const xChefs = moi ? xGauche : xDroite;
     const xPiles = moi ? xDroite : xGauche;
-    const seule = (t: Tuile | null, x: number, top: number, f: Format) => t && <div key={t.cle} style={{ position: 'absolute', left: x, top }}>{rendreTuile(t, f)}</div>;
+    const seule = (t: Tuile | null, x: number, top: number, f: Format) => t && <div key={t.cle} style={{ position: 'absolute', left: x, top }}>{rendreTuile(t, f)}{t.badge}</div>;
     // Petites tuiles (ligne Chakra) collées au bord intérieur de leur colonne.
     const interieur = (x: number) => (x < 640 ? x + CARTE.w - TUILE.w : x);
     const etiquette: CSSProperties = moi
@@ -810,6 +815,33 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
 
   // ----- Personnages -----
 
+  /**
+   * Attaque impossible propre à la carte (grisée) : arrivée ce tour sans [Rush], ou bloquée par un effet
+   * (« cannot attack during your opponent's next turn »). `rush` : arrivée ce tour mais [Rush] lui permet
+   * d'attaquer tout de suite (badge, pas de gris). La règle « pas d'attaque à son premier tour » ne grise rien.
+   */
+  const etatAttaque = (uid: string): 'effet' | 'arrivee' | 'rush' | null => {
+    const c = carte(uid);
+    if (!c) return null;
+    if (c.cannotAttackTurn !== undefined && c.cannotAttackTurn >= state.turn.number) return 'effet';
+    if (c.playedTurn !== state.turn.number || !zones(c.owner).characters.includes(uid)) return null;
+    return hasRush(state, uid) ? 'rush' : 'arrivee';
+  };
+  const GRIS = 'grayscale(1) brightness(.7)';
+  const TITRE_ATTAQUE = { effet: 'Ne peut pas attaquer (effet de carte)', arrivee: "Arrivée ce tour : n'attaque pas avant ton prochain tour", rush: '[Rush] : peut attaquer dès son arrivée' };
+  const badgeAttaque = (etat: ReturnType<typeof etatAttaque>) =>
+    etat && (
+      <div
+        style={{
+          position: 'absolute', left: '50%', bottom: -7, transform: 'translateX(-50%)', padding: '1px 6px', fontSize: 10, lineHeight: 1.4,
+          whiteSpace: 'nowrap', pointerEvents: 'none', borderRadius: 2, border: '1.5px solid #fff4de', boxShadow: '0 1px 4px rgba(0,0,0,.5)',
+          color: '#fff4de', background: etat === 'rush' ? '#d9541c' : '#4a3f4f',
+        }}
+      >
+        {etat === 'rush' ? 'Rush' : etat === 'effet' ? 'Bloqué' : 'Arrivée'}
+      </div>
+    );
+
   const surbrillance = (uid: string) =>
     uid === choisie || uid === attaque?.attaquant || uid === attaque?.cible || uid === state.battle?.attacker || uid === state.battle?.target;
 
@@ -836,8 +868,9 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
           }
           const d = def(uid);
           const vif = surbrillance(uid);
+          const etat = c.faceUp ? etatAttaque(uid) : null;
           return (
-            <div key={uid} style={{ width: CARTE.w, height: CARTE.h, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div key={uid} title={etat ? TITRE_ATTAQUE[etat] : undefined} style={{ width: CARTE.w, height: CARTE.h, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {c.faceUp ? (
                 <div
                   className="crep-tuile"
@@ -845,7 +878,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
                   style={{
                     width: CARTE.w, height: CARTE.h, flexShrink: 0, boxSizing: 'border-box', borderRadius: 8, background: FOND_CARTE, position: 'relative',
                     border: `3px solid ${vif ? '#f7c21b' : CREAM}`, boxShadow: vif ? '0 0 16px rgba(247,162,27,.9)' : 'none', overflow: 'hidden',
-                    transform: c.rested ? 'rotate(90deg) scale(.8)' : 'none', display: 'flex', flexDirection: 'column', transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s',
+                    transform: c.rested ? 'rotate(90deg) scale(.8)' : 'none', display: 'flex', flexDirection: 'column', transition: 'transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .2s, filter .3s',
+                    filter: etat === 'effet' || etat === 'arrivee' ? GRIS : undefined,
                   }}
                 >
                   <Recto cardId={c.cardId} taille="moyenne" pow={currentPower(state, uid)} />
@@ -863,6 +897,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
                   <Dos teinte={teinteDos(couleurJoueur(p))} taille={30} />
                 </div>
               )}
+              {badgeAttaque(etat)}
               {c.damage > 0 && (
                 <div
                   style={{

@@ -207,6 +207,9 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   qu'attaquer), rien ne se pose sur la zone du Leader, une carte ne va que dans les zones de son propriétaire (sinon elle revient). Vaut aussi en bac à sable.
   Panneaux « Riposte ! » / « Réponse ? » (21/12, demande de l'utilisateur) : chaque Soutien proposé montre une miniature de la carte (44×62,
   survol = fiche) avec le coût en petit sceau `crep-cout` dans le coin, à la place du sceau seul.
+  Cartes qui ne peuvent pas attaquer (21/12, demande de l'utilisateur) : `etatAttaque` dans Table.tsx ; Personnage arrivé ce tour sans [Rush]
+  grisé + pastille « Arrivée », Personnage ou Leader bloqué par un effet grisé + « Bloqué », arrivé ce tour avec [Rush] en couleur + pastille
+  orange « Rush ». La règle « pas d'attaque à son premier tour » ne grise rien.
   Petite coquille vue au passage : « Toi commences » / « Toi choisit qui commence » dans l'avant-partie de Libre (nom « Toi » + verbe).
 - [A → D] Nouvelles formes d'état et d'actions (`GameState.chain`, `players[p].life`, plus de DON!! ni de cartes de Vie) :
   `net/` et `legacy-op/game/replay.ts` seront à adapter au moment de brancher la salle sur le nouveau moteur.
