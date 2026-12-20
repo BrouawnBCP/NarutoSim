@@ -98,7 +98,7 @@ export function ChoixLibre({ jouer, retour }: { jouer: (moi: string, adversaire:
             <button style={bouton(false)} onClick={retour}>Retour</button>
           </div>
         </Parchemin>
-        <BandeauBas texte="Tu joues les deux côtés ; règles auto (pioche, phases), bac à sable dans le menu de la partie." />
+        <BandeauBas texte="Tu joues les deux côtés, avec les règles auto." />
         <AideClavier touches={[{ touche: 'Entrée', libelle: 'Jouer', action: lancer }, { touche: 'Échap', libelle: 'Retour', action: retour }]} />
       </div>
     </Scene>

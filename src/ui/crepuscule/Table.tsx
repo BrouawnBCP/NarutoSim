@@ -186,6 +186,11 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   const [pile, setPile] = useState<{ joueur: PlayerId; zone: ZoneId } | null>(null);
   const [attaque, setAttaque] = useState<Attaque | null>(null);
   const [choix, setChoix] = useState<ChoixLocal | null>(null);
+  const [journalOuvert, setJournalOuvertBrut] = useState(() => localStorage.getItem('crep-journal') !== 'ferme');
+  const setJournalOuvert = (v: boolean) => {
+    localStorage.setItem('crep-journal', v ? 'ouvert' : 'ferme');
+    setJournalOuvertBrut(v);
+  };
   const [selection, setSelection] = useState<string[]>([]);
   const [glisse, setGlisse] = useState<Glisse | null>(null);
   const glisseRef = useRef<Glisse | null>(null);
@@ -1307,6 +1312,50 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     );
   })();
 
+  // ----- Journal : ce que le moteur et les joueurs ont fait (dernières entrées) -----
+
+  const journal = (() => {
+    if (!state.turn.firstPlayer) return null;
+    const miroir = prenom(leaderDef(MOI)) === prenom(leaderDef(LUI));
+    const qui = (p: PlayerId | null) =>
+      p === null ? '' : enLigne ? (p === MOI ? 'Toi' : 'Adv.') : `${prenom(leaderDef(p))}${miroir ? (p === MOI ? ' (bas)' : ' (haut)') : ''}`;
+    // En ligne, les refus « ⚠ » de l'adversaire ne te concernent pas.
+    const lignes = state.log.filter((e) => !(enLigne && e.text.startsWith('⚠') && e.player !== MOI)).slice(-9);
+    return (
+      <div
+        style={{
+          position: 'absolute', left: 1030, top: 466, width: 236, boxSizing: 'border-box', borderRadius: 10, background: 'rgba(20,14,22,.82)',
+          border: '2px solid rgba(255,244,222,.25)', padding: '5px 8px', color: '#fff', zIndex: 30,
+        }}
+      >
+        <div
+          className="crep-lien"
+          onClick={() => setJournalOuvert(!journalOuvert)}
+          title={journalOuvert ? 'Replier le journal' : 'Déplier le journal'}
+          style={{ fontSize: 11, color: '#fff4c4', display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}
+        >
+          <span>Journal</span>
+          <span>{journalOuvert ? '▾' : '▸'}</span>
+        </div>
+        {journalOuvert && (
+          // Les plus récentes en bas ; si le texte déborde, ce sont les plus anciennes qui sortent par le haut.
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 2, marginTop: 3, height: 168, overflow: 'hidden' }}>
+            {lignes.map((e, i) => {
+              const refus = e.text.startsWith('⚠');
+              const coul = e.player ? (couleurJoueur(e.player) === 'red' ? '#e2471c' : couleurJoueur(e.player) === 'blue' ? '#4fa3e8' : '#fff4c4') : '#f7c21b';
+              return (
+                <div key={`${e.seq}-${i}`} style={{ fontSize: 10, lineHeight: 1.25, color: refus ? '#f7a21b' : '#fff', opacity: i < lignes.length - 4 ? 0.65 : 1 }}>
+                  {e.player && <span style={{ color: coul }}>{qui(e.player)} · </span>}
+                  {e.text}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  })();
+
   // ----- Avant-partie : dés, choix du premier joueur, mulligan du second -----
 
   const avantPartie = (() => {
@@ -1578,6 +1627,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       {mainAdverse}
       {detail}
       {panneauRiposte}
+      {journal}
       {panneauReponse}
       {panneauChoix}
       {maMain}

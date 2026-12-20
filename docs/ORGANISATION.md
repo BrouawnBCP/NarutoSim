@@ -182,6 +182,8 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   Soutiens activables (`supportRefusal`, src/rules) et « Passer · Espace » ; panneau « Choisis » commun aux cibles d'un effet, aux
   sacrifices d'un EX et aux choix `state.pending` (cartes montrées à celui qui choisit, même du deck) ; menus « Activer le Soutien »,
   « Activer [Activate: Main] », « Apparition EX » ; main → Personnages = `normalSummon` (ou EX), main → Soutiens = `setSupport`.
+  **Journal** (20/12, demande de l'utilisateur) : encadré « Journal » à droite de la table (9 dernières entrées de `state.log`, repliable,
+  état gardé dans localStorage `crep-journal`) ; en ligne, les refus « ⚠ » de l'adversaire n'y figurent pas.
   Le chantier B peut reprendre le style de ces panneaux.
   Correctif provisoire (20/12, D) : en ligne, l'attaquant ne voit plus les Soutiens adverses (pas de panneau chez lui, l'attaque se
   résout ; le défenseur peut annuler et riposter à la main) et « Voir le deck » est retiré du menu du deck adverse. Session moteur lancée
