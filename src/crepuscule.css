@@ -349,6 +349,38 @@ a:hover {
   color: #fff8e6;
 }
 
+/* Accueil : le grand mot flotte (zoom / dézoom très léger) et surgit à chaque changement de mode. */
+.crep-surgit {
+  transform-origin: 30% 50%;
+  animation: crep-surgit 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.crep-flotte {
+  transform-origin: 30% 50%;
+  animation: crep-flotte 3.6s ease-in-out infinite;
+}
+
+@keyframes crep-surgit {
+  from {
+    transform: scale(0.94);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes crep-flotte {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.03) translateY(-4px);
+  }
+}
+
 /* Moins d'animations demandées : plus de transitions (les glissements et retournements de
    ui/crepuscule/animations.ts sont coupés de leur côté). */
 @media (prefers-reduced-motion: reduce) {

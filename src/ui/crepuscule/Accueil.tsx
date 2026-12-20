@@ -1,8 +1,9 @@
 // Écran d'accueil « Choix du mode » : reprise exacte de docs/maquettes/crepuscule-accueil.dc.html.
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import cardsFile from '../../../data/cards.json';
 import { Scene } from './Scene';
+import { clac, clacValider, prechargerSons } from './sons';
 
 export const FOND_ACCUEIL = 'linear-gradient(180deg,#3b2f57 0%,#6d5584 38%,#b58aa3 66%,#e9b493 86%,#f3c99b 100%)';
 
@@ -109,10 +110,13 @@ export function BandeauEncre({ titre }: { titre: string }) {
   );
 }
 
-/** Grand mot dégradé orange → jaune contouré de crème, et son sous-titre. */
+/** Grand mot dégradé orange → jaune contouré de crème, et son sous-titre. Il « flotte » : zoom et
+    dézoom très légers en boucle (crep-flotte), et un petit à-coup à chaque changement (crep-surgit). */
 export function GrandMot({ big, sub, onClick }: { big: string; sub: string; onClick?: () => void }) {
   return (
     <div style={{ position: 'absolute', left: 70, top: 240, width: 760, height: 250, transform: 'rotate(-4deg)' }}>
+      <div key={big} className="crep-surgit">
+      <div className="crep-flotte">
       <div
         style={{ position: 'relative', display: 'inline-block', cursor: onClick ? 'pointer' : undefined }}
         onClick={onClick}
@@ -131,6 +135,8 @@ export function GrandMot({ big, sub, onClick }: { big: string; sub: string; onCl
         </div>
       </div>
       <div style={{ marginTop: 4, marginLeft: 24, fontSize: 34, color: '#fff', textShadow: '0 2px 0 #3b2a40,0 0 10px rgba(40,20,50,.6)' }}>{sub}</div>
+      </div>
+      </div>
     </div>
   );
 }
@@ -167,8 +173,16 @@ export function AideClavier({ touches }: { touches: Touche[] }) {
   );
 }
 
-export function Accueil({ index, setIndex, choisir }: { index: number; setIndex: (i: number) => void; choisir: (m: Mode) => void }) {
+export function Accueil({ index, setIndex: changer, choisir: lancer }: { index: number; setIndex: (i: number) => void; choisir: (m: Mode) => void }) {
   const mode = MODES[index];
+  const setIndex = (i: number) => {
+    if (i !== index) clac();
+    changer(i);
+  };
+  const choisir = (m: Mode) => {
+    clacValider();
+    lancer(m);
+  };
   const precedent = () => setIndex((index + MODES.length - 1) % MODES.length);
   const suivant = () => setIndex((index + 1) % MODES.length);
 
@@ -189,9 +203,23 @@ export function Accueil({ index, setIndex, choisir }: { index: number; setIndex:
     return () => window.removeEventListener('keydown', surTouche);
   });
 
+  useEffect(prechargerSons, []);
+
+  // Molette : vers le bas = mode suivant, vers le haut = précédent. Un cran à la fois (les pavés
+  // tactiles envoient des dizaines d'événements par geste).
+  const derniereMolette = useRef(0);
+  const surMolette = (e: React.WheelEvent) => {
+    if (Math.abs(e.deltaY) < 4) return;
+    const maintenant = performance.now();
+    if (maintenant - derniereMolette.current < 220) return;
+    derniereMolette.current = maintenant;
+    if (e.deltaY > 0) suivant();
+    else precedent();
+  };
+
   return (
     <Scene fond={FOND_ACCUEIL}>
-      <div className="crep-ecran" style={{ background: FOND_ACCUEIL }}>
+      <div className="crep-ecran" style={{ background: FOND_ACCUEIL }} onWheel={surMolette} onPointerDown={prechargerSons}>
         <DecorAccueil />
         <EventailDos />
         <BandeauEncre titre="Choix du mode" />
