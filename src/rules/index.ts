@@ -114,6 +114,33 @@ export function attackRefusal(state: GameState, player: PlayerId, attacker: stri
   return null;
 }
 
+/** Ce Soutien peut-il être activé maintenant par ce joueur (moment, provenance, coût) ? Cibles non vérifiées. */
+export function supportRefusal(state: GameState, player: PlayerId, uid: string): string | null {
+  if (notStarted(state)) return "la partie n'a pas encore commencé";
+  const rules = rulesOf(state);
+  const ownTurn = state.turn.activePlayer === player;
+  const card = state.cards[uid];
+  const def = cardDef(card?.cardId ?? '');
+  if (!card || card.owner !== player) return "ce n'est pas ta carte";
+  if (!def?.support) return "cette carte n'a pas de [SUPPORT]";
+  const at = findCardLocation(state, uid);
+  if (!at) return 'carte introuvable';
+  if (at.zone === 'characters' && !rules.supportFromFieldCharacter) return "un Personnage en jeu n'active pas son Soutien";
+  if (at.zone === 'support' && card.faceUp) return 'ce Soutien est déjà activé';
+  if (at.zone !== 'hand' && at.zone !== 'support' && at.zone !== 'characters') return 'Soutien depuis la main ou la Support Area';
+  if (state.pending?.length) return 'un choix est en attente';
+  const timing = def.support.timing;
+  const allowed = supportTimingsNow(state, player);
+  if (!allowed.length) return 'pas de fenêtre de réponse pour toi maintenant';
+  if (!allowed.includes(timing)) return `moment du Soutien (${timing}) non permis maintenant`;
+  if (at.zone === 'hand') {
+    if (rules.supportFromHand.ownTurnOnly && !ownTurn) return 'depuis la main, seulement pendant ton tour';
+    if (!rules.supportFromHand.timings.includes(timing)) return `depuis la main : ${rules.supportFromHand.timings.join(' / ')} seulement`;
+  }
+  if (availableChakra(state, player) < (def.supportCost ?? 0)) return `${def.supportCost} Chakra nécessaires`;
+  return null;
+}
+
 /**
  * Mode assisté : raison du refus de l'action, ou null si elle est permise. Le bac à sable ne
  * demande rien à ce module (tout est permis).
@@ -179,27 +206,9 @@ export function checkAction(state: GameState, action: GameAction): string | null
       return null;
     }
     case 'activateSupport': {
-      const { player, uid } = action;
-      const card = state.cards[uid];
-      const def = cardDef(card?.cardId ?? '');
-      if (!card || card.owner !== player) return "ce n'est pas ta carte";
-      if (!def?.support) return "cette carte n'a pas de [SUPPORT]";
-      const at = findCardLocation(state, uid);
-      if (!at) return 'carte introuvable';
-      if (at.zone === 'characters' && !rules.supportFromFieldCharacter) return "un Personnage en jeu n'active pas son Soutien";
-      if (at.zone === 'support' && card.faceUp) return 'ce Soutien est déjà activé';
-      if (at.zone !== 'hand' && at.zone !== 'support' && at.zone !== 'characters') return 'Soutien depuis la main ou la Support Area';
-      if (state.pending?.length) return 'un choix est en attente';
-      const timing = def.support.timing;
-      const allowed = supportTimingsNow(state, player);
-      if (!allowed.length) return "pas de fenêtre de réponse pour toi maintenant";
-      if (!allowed.includes(timing)) return `moment du Soutien (${timing}) non permis maintenant`;
-      if (at.zone === 'hand') {
-        if (rules.supportFromHand.ownTurnOnly && !ownTurn(player)) return "depuis la main, seulement pendant ton tour";
-        if (!rules.supportFromHand.timings.includes(timing)) return `depuis la main : ${rules.supportFromHand.timings.join(' / ')} seulement`;
-      }
-      if (availableChakra(state, player) < (def.supportCost ?? 0)) return `${def.supportCost} Chakra nécessaires`;
-      return checkTargets(state, cardRules(card.cardId).support?.choose, action.targets);
+      const refusal = supportRefusal(state, action.player, action.uid);
+      if (refusal) return refusal;
+      return checkTargets(state, cardRules(state.cards[action.uid].cardId).support?.choose, action.targets);
     }
     case 'passResponse':
       return state.window?.player === action.player ? null : "tu n'as pas de réponse à donner";

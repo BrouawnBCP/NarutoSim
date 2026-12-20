@@ -12,11 +12,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from 'react';
 import type { GameAction } from '../../game/actions';
 import { newSeed } from '../../game/actions';
-import { demoLockedDeck } from '../../game/catalog';
+import { demoLockedDeck, isEx } from '../../game/catalog';
+import { cardRules, targetCandidates, type TargetSpec } from '../../game/effects';
 import { dispatch, undo, createSession, type Session } from '../../game/history';
 import { createInitialState, currentPower, findCardLocation } from '../../game/reducer';
 import type { GameState, PlayerId, ZoneId } from '../../game/types';
-import { availableChakra, drawCountFor, mayMulligan, opponentOf } from '../../rules';
+import { availableChakra, drawCountFor, mayMulligan, opponentOf, supportRefusal } from '../../rules';
 import {
   couleurCarte, CREAM, defDe, DOS, FOND_CARTE, fondVie, INK, JAUNE, ligneTypes, MOMENTS, monogramme, nomAffiche,
   prenom, soutienDe, teinteDos, teinteVie, textesDe, conditionDe, VERT,
@@ -84,6 +85,16 @@ interface Menu {
 interface Attaque {
   attaquant: string;
   cible: string;
+}
+
+/** Choix de cartes demandé localement avant d'envoyer une action (cibles d'un effet, sacrifices d'un EX). */
+interface ChoixLocal {
+  titre: string;
+  consigne: string;
+  candidats: string[];
+  min: number;
+  max: number;
+  valider: (uids: string[]) => void;
 }
 
 /** Ta main : haut des cartes (le reste sort de l'écran) et largeur maximale. Ta rangée arrière
@@ -174,6 +185,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   }, [refusSeq]);
   const [pile, setPile] = useState<{ joueur: PlayerId; zone: ZoneId } | null>(null);
   const [attaque, setAttaque] = useState<Attaque | null>(null);
+  const [choix, setChoix] = useState<ChoixLocal | null>(null);
+  const [selection, setSelection] = useState<string[]>([]);
   const [glisse, setGlisse] = useState<Glisse | null>(null);
   const glisseRef = useRef<Glisse | null>(null);
   const apresGlisse = useRef(false);
@@ -190,6 +203,55 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   const zones = (p: PlayerId) => state.players[p].zones;
   const leaderDef = (p: PlayerId) => def(zones(p).leader[0]) ?? defDe(state.lobby.decks[p]?.leader);
   const couleurJoueur = (p: PlayerId) => leaderDef(p)?.color;
+
+  // ----- Mode assisté : actions du moteur (combat, Soutiens, capacités, EX) -----
+
+  const assiste = state.settings.assisted;
+  /** En ligne, on n'agit que pour soi ; en Libre, on joue les deux camps. */
+  const peutAgir = (p: PlayerId) => !enLigne || p === MOI;
+  const nomJoueur = (p: PlayerId) => (enLigne ? (p === MOI ? 'Toi' : 'Adversaire') : p === MOI_LIBRE ? 'Toi (bas)' : 'Adversaire (haut)');
+
+  const demanderChoix = (c: ChoixLocal) => {
+    setSelection([]);
+    setChoix(c);
+  };
+  /** Fait choisir les cibles d'un « Choose … » si besoin, puis agit. */
+  const avecCibles = (titre: string, spec: TargetSpec | undefined, consigne: string, faire: (cibles: string[]) => void) => {
+    if (!spec) return faire([]);
+    const candidats = targetCandidates(state, spec);
+    demanderChoix({ titre, consigne, candidats, min: Math.min(spec.min, candidats.length), max: spec.max, valider: faire });
+  };
+  const activerSoutien = (uid: string) => {
+    const c = carte(uid);
+    const d = def(uid);
+    if (!c || !d?.support) return;
+    avecCibles(d.support.name, cardRules(c.cardId).support?.choose, d.support.text, (cibles) => act({ type: 'activateSupport', player: c.owner, uid, targets: cibles }));
+  };
+  const capacite = (uid: string) => {
+    const c = carte(uid);
+    return c ? cardRules(c.cardId).abilities.find((a) => a.trigger === 'activateMain') : undefined;
+  };
+  const activerCapacite = (uid: string) => {
+    const c = carte(uid);
+    const ab = capacite(uid);
+    if (!c || !ab) return;
+    avecCibles('[Activate: Main]', ab.choose, ab.text, (cibles) => act({ type: 'activateAbility', player: c.owner, uid, targets: cibles }));
+  };
+  const apparitionEx = (uid: string) => {
+    const c = carte(uid);
+    const d = def(uid);
+    if (!c || !d) return;
+    const n = (cardRules(c.cardId).requirements ?? []).reduce((t, r) => t + r.count, 0);
+    const candidats = zones(c.owner).characters;
+    demanderChoix({
+      titre: `Apparition EX : ${nomAffiche(d)}`,
+      consigne: d.summonRequirements ?? '',
+      candidats,
+      min: n,
+      max: n,
+      valider: (sacrifices) => act({ type: 'summonEx', player: c.owner, uid, sacrifices }),
+    });
+  };
 
   // ----- Attaque (bac à sable) : déclaration, riposte éventuelle, puis dégâts -----
 
@@ -214,6 +276,13 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   };
 
   const declarer = (attaquant: string, cible: string) => {
+    if (assiste) {
+      // Le moteur incline, déclenche [When Attacking], ouvre la riposte chez le défenseur ou inflige les dégâts.
+      const joueur = carte(attaquant)?.owner;
+      if (joueur) act({ type: 'declareAttack', player: joueur, attacker: attaquant, target: cible });
+      setChoisie(attaquant);
+      return;
+    }
     act({ type: 'setRested', uid: attaquant, rested: true });
     const a = { attaquant, cible };
     setChoisie(attaquant);
@@ -253,6 +322,18 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       if (zone === 'hand') act({ type: 'reorderHand', player: joueur, uid, index: cible.index ?? zones(joueur).hand.length });
       else if (cible.index !== undefined && cible.index !== from.index) act({ type: 'moveCard', uid, to: { player: joueur, zone }, index: cible.index });
       return;
+    }
+    // Mode assisté : poser un Personnage de sa main = apparition normale (ou EX), poser en Soutien = face cachée.
+    if (assiste && from.zone === 'hand' && from.player === joueur) {
+      if (zone === 'characters') {
+        if (isEx(def(uid))) apparitionEx(uid);
+        else act({ type: 'normalSummon', player: joueur, uid });
+        return;
+      }
+      if (zone === 'support') {
+        act({ type: 'setSupport', player: joueur, uid });
+        return;
+      }
     }
     act({ type: 'moveCard', uid, to: { player: joueur, zone }, index: zone === 'deck' ? 0 : cible.index });
   };
@@ -353,6 +434,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     const retourner: ItemMenu = { libelle: c.faceUp ? 'Retourner face cachée' : 'Retourner face visible', action: () => act({ type: 'flip', uid }) };
     switch (at.zone) {
       case 'hand':
+        if (assiste && d?.support) items.push({ libelle: `Activer le Soutien (${d.supportCost ?? 0} Chakra)`, action: () => activerSoutien(uid) });
+        if (assiste && isEx(d)) items.push({ libelle: 'Apparition EX (Summon Requirements)', action: () => apparitionEx(uid) });
         items.push(
           { libelle: 'Faire apparaître (carte Apparition)', action: () => act({ type: 'normalSummon', player: c.owner, uid }) },
           { libelle: 'Poser en Soutien, face cachée', action: () => act({ type: 'setSupport', player: c.owner, uid }) },
@@ -361,6 +444,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
         );
         break;
       case 'characters':
+        if (assiste && capacite(uid)) items.push({ libelle: 'Activer [Activate: Main]', action: () => activerCapacite(uid) });
         items.push(
           incliner,
           { libelle: 'Dégâts +1', action: () => act({ type: 'setDamage', uid, value: c.damage + 1 }) },
@@ -373,6 +457,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
         );
         break;
       case 'leader':
+        if (assiste && capacite(uid)) items.push({ libelle: 'Activer [Activate: Main]', action: () => activerCapacite(uid) });
         items.push(
           incliner,
           { libelle: '[Récupération] : Chakra face visible', action: () => act({ type: 'recovery', player: c.owner }) },
@@ -382,6 +467,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
         );
         break;
       case 'support':
+        if (assiste && d?.support && !c.faceUp) items.push({ libelle: `Activer le Soutien (${d.supportCost ?? 0} Chakra)`, action: () => activerSoutien(uid) });
         items.push(
           retourner,
           { libelle: 'Faire apparaître', action: () => act({ type: 'moveCard', uid, to: { player: c.owner, zone: 'characters' }, faceUp: true }) },
@@ -454,13 +540,17 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
         e.preventDefault();
         annuler();
       } else if (e.key === ' ' || e.code === 'Space') {
-        if (attaque) {
+        if (assiste && state.window && peutAgir(state.window.player) && !choix) {
+          e.preventDefault();
+          act({ type: 'passResponse', player: state.window.player });
+        } else if (attaque) {
           e.preventDefault();
           passer();
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
         if (menu) setMenu(null);
+        else if (choix) setChoix(null);
         else if (pile) setPile(null);
         else if (attaque) setAttaque(null);
         else accueil();
@@ -697,7 +787,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
 
   // ----- Personnages -----
 
-  const surbrillance = (uid: string) => uid === choisie || uid === attaque?.attaquant || uid === attaque?.cible;
+  const surbrillance = (uid: string) =>
+    uid === choisie || uid === attaque?.attaquant || uid === attaque?.cible || uid === state.battle?.attacker || uid === state.battle?.target;
 
   const rendreTerrain = (p: PlayerId, top: number) => {
     const uids = zones(p).characters;
@@ -1042,6 +1133,180 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     );
   })();
 
+  // ----- Mode assisté : fenêtre de réponse (riposte, chaîne) et choix de cartes -----
+
+  const cadrePanneau = (bord: string): CSSProperties => ({
+    position: 'absolute', left: 960, top: 166, width: 300, maxHeight: 300, boxSizing: 'border-box', borderRadius: 14, background: INK, border: `3px solid ${bord}`,
+    padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, boxShadow: '0 0 30px rgba(242,138,29,.35)', zIndex: 40,
+  });
+
+  const contexteCombat = (() => {
+    const b = state.battle;
+    const lien = state.chain[state.chain.length - 1];
+    if (lien) {
+      const d = def(lien.uid);
+      return `${nomJoueur(lien.player)} : ${d?.support?.name ?? nomAffiche(d)} (${nomAffiche(d)})`;
+    }
+    if (!b) return '';
+    const surLeader = findCardLocation(state, b.target)?.zone === 'leader';
+    return `${nomAffiche(def(b.attacker))} attaque ${surLeader ? 'le Leader' : nomAffiche(def(b.target))}`;
+  })();
+
+  const panneauReponse = (() => {
+    const w = state.window;
+    if (!assiste || !w || choix) return null;
+    if (!peutAgir(w.player)) {
+      return (
+        <div style={{ ...cadrePanneau('#6b5a3a'), height: 'auto' }}>
+          <div style={{ fontSize: 16, color: '#fff4c4' }}>En attente de la riposte adverse…</div>
+          <div style={{ fontSize: 11, color: '#fff' }}>{contexteCombat}</div>
+        </div>
+      );
+    }
+    const joueur = w.player;
+    const options = [...zones(joueur).support.filter((u) => !state.cards[u].faceUp), ...zones(joueur).hand]
+      .filter((u) => def(u)?.support)
+      .map((u) => ({ uid: u, d: def(u)!, refus: supportRefusal(state, joueur, u) }))
+      .filter((o) => o.refus === null || /Chakra nécessaires/.test(o.refus));
+    return (
+      <div style={cadrePanneau('#f28a1d')}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+          <div style={{ fontSize: 26, lineHeight: 1, background: 'linear-gradient(100deg,#e2471c,#f7d21b)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
+            {w.kind === 'attack' ? 'Riposte !' : 'Réponse ?'}
+          </div>
+          <div style={{ fontSize: 11, color: '#fff4c4' }}>Chakra dispo : {availableChakra(state, joueur)}</div>
+        </div>
+        <div style={{ fontSize: 11, color: '#fff' }}>
+          {enLigne ? '' : `${nomJoueur(joueur)} · `}{contexteCombat}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto', minHeight: 0 }}>
+          {options.length === 0 && <div style={{ fontSize: 11, color: '#fff4c4', opacity: 0.8 }}>Aucun Soutien activable maintenant.</div>}
+          {options.map((o) => {
+            const jouable = o.refus === null;
+            const depuisMain = zones(joueur).hand.includes(o.uid);
+            return (
+              <button
+                key={o.uid}
+                className="crep-riposte"
+                disabled={!jouable}
+                title={o.refus ?? o.d.support!.text}
+                onClick={() => {
+                  setChoisie(o.uid);
+                  activerSoutien(o.uid);
+                }}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', minHeight: 38, padding: '0 8px', borderRadius: 9, flexShrink: 0,
+                  border: `2px solid ${jouable ? JAUNE : 'rgba(255,244,222,.35)'}`, background: FOND_CARTE, color: '#fff', opacity: jouable ? 1 : 0.6,
+                }}
+              >
+                <span style={{ width: 24, height: 24, flexShrink: 0, borderRadius: '50%', background: '#f28a1d', color: INK, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>
+                  {o.d.supportCost ?? 0}
+                </span>
+                <span style={{ fontSize: 12, flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.d.support!.name}</span>
+                <span style={{ fontSize: 10, color: '#fff4c4', flexShrink: 0 }}>{depuisMain ? 'main' : nomAffiche(o.d)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          onClick={() => act({ type: 'passResponse', player: joueur })}
+          style={{ marginTop: 'auto', height: 30, flexShrink: 0, borderRadius: 9, border: '2px solid #fff4de', background: 'transparent', color: '#fff', fontSize: 13 }}
+        >
+          Passer · Espace
+        </button>
+      </div>
+    );
+  })();
+
+  /** Panneau de choix de cartes : choix local (cibles, sacrifices) ou choix demandé par un effet (`state.pending`). */
+  const panneauChoix = (() => {
+    const attente = state.pending?.[0];
+    let c: ChoixLocal | null = choix;
+    let annulable = !!choix;
+    if (!c && assiste && attente) {
+      if (!peutAgir(attente.player)) {
+        return (
+          <div style={{ ...cadrePanneau('#6b5a3a'), height: 'auto' }}>
+            <div style={{ fontSize: 16, color: '#fff4c4' }}>L'adversaire fait un choix…</div>
+            <div style={{ fontSize: 11, color: '#fff' }}>{nomAffiche(def(attente.source))}</div>
+          </div>
+        );
+      }
+      c = {
+        titre: `${enLigne ? '' : `${nomJoueur(attente.player)} · `}${nomAffiche(def(attente.source))}`,
+        consigne: attente.prompt,
+        candidats: attente.candidates,
+        min: attente.min,
+        max: attente.max,
+        valider: (uids) => act({ type: 'chooseCards', player: attente.player, uids }),
+      };
+      annulable = false;
+    }
+    if (!c) return null;
+    const courant = c;
+    const ok = selection.length >= courant.min && selection.length <= courant.max;
+    const basculer = (uid: string) =>
+      setSelection((sel) => (sel.includes(uid) ? sel.filter((u) => u !== uid) : courant.max === 1 ? [uid] : sel.length < courant.max ? [...sel, uid] : sel));
+    const lieu = (uid: string) => {
+      const at = findCardLocation(state, uid);
+      if (!at) return '';
+      const camp = at.player === MOI ? '' : ' adv.';
+      return ({ leader: 'Leader', characters: 'en jeu', hand: 'main', deck: 'deck', trash: 'défausse', support: 'Soutien' } as Record<string, string>)[at.zone] + camp;
+    };
+    return (
+      <div
+        style={{
+          position: 'absolute', left: 290, top: 150, width: 700, boxSizing: 'border-box', borderRadius: 14, background: INK, border: `3px solid ${JAUNE}`,
+          padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8, boxShadow: '0 0 40px rgba(247,194,27,.35)', zIndex: 45,
+        }}
+      >
+        <div style={{ fontSize: 18, color: JAUNE }}>{courant.titre}</div>
+        <div style={{ fontSize: 12, color: '#fff' }}>{courant.consigne}</div>
+        <div style={{ fontSize: 11, color: '#fff4c4' }}>
+          {courant.min === courant.max ? `Choisis ${courant.max} carte(s)` : `Choisis de ${courant.min} à ${courant.max} carte(s)`} · {selection.length} choisie(s)
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, maxHeight: 290, overflowY: 'auto', padding: 2 }}>
+          {courant.candidats.length === 0 && <div style={{ fontSize: 12, color: '#fff4c4' }}>Aucune carte possible.</div>}
+          {courant.candidats.map((uid) => (
+            <div key={uid} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+              <div
+                onClick={() => basculer(uid)}
+                onMouseEnter={() => setSurvol(uid)}
+                onMouseLeave={() => setSurvol(null)}
+                style={{
+                  position: 'relative', width: 74, height: 104, boxSizing: 'border-box', borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: FOND_CARTE,
+                  display: 'flex', flexDirection: 'column', border: `3px solid ${selection.includes(uid) ? JAUNE : '#6b5a3a'}`,
+                  boxShadow: selection.includes(uid) ? '0 0 14px rgba(247,194,27,.8)' : undefined, color: '#fff',
+                }}
+              >
+                <Recto cardId={state.cards[uid]?.cardId} pow={currentPower(state, uid)} />
+              </div>
+              <div style={{ fontSize: 9, color: '#fff4c4' }}>{lieu(uid)}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          {annulable && (
+            <button onClick={() => setChoix(null)} style={{ height: 30, padding: '0 16px', borderRadius: 9, border: '2px solid #fff4de', background: 'transparent', color: '#fff', fontSize: 13 }}>
+              Annuler · Échap
+            </button>
+          )}
+          <button
+            disabled={!ok}
+            onClick={() => {
+              courant.valider(selection);
+              setChoix(null);
+              setSelection([]);
+            }}
+            style={{ height: 30, padding: '0 16px', borderRadius: 9, border: `2px solid ${JAUNE}`, background: ok ? JAUNE : 'transparent', color: ok ? INK : '#fff', fontSize: 13, opacity: ok ? 1 : 0.6 }}
+          >
+            Valider
+          </button>
+        </div>
+      </div>
+    );
+  })();
+
   // ----- Avant-partie : dés, choix du premier joueur, mulligan du second -----
 
   const avantPartie = (() => {
@@ -1313,6 +1578,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       {mainAdverse}
       {detail}
       {panneauRiposte}
+      {panneauReponse}
+      {panneauChoix}
       {maMain}
 
       {/* Aide : à droite de la main (qui occupe 290 → 990 en bas). */}
