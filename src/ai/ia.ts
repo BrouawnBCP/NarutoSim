@@ -1,7 +1,8 @@
 // IA adverse du Dojo (chantier E) : joue un camp en mode assisté, seulement par des actions que le
-// moteur accepte (`checkAction`). Elle ne lit que ce qu'un joueur voit (sa main, la table, les
-// compteurs) pour juger une position ; pour comparer ses coups, elle les essaie sur une copie de
-// l'état (`applyAction` est pur) et suppose que l'adversaire ne répond pas.
+// moteur accepte (`checkAction`). Elle ne triche pas : ses coups sont essayés dans des « mondes
+// possibles » (`monde`), copies de l'état où l'ordre de son deck et les cartes cachées de
+// l'adversaire (main, Soutiens face cachée, deck) sont redistribués au hasard ; elle ne connaît
+// que la liste de deck adverse, publique. Elle juge une position par ce qu'un joueur voit.
 //
 // Niveaux : « facile » (jugement brouillé, finit parfois son tour trop tôt, riposte rarement),
 // « normal » (meilleur coup immédiat, sans hasard), « difficile » (prévoit la suite de son tour,
@@ -11,6 +12,7 @@ import { newSeed, type GameAction } from '../game/actions';
 import { cardDef, isCharacter, isEx } from '../game/catalog';
 import { cardRules, requirementsMet, targetCandidates, type TargetSpec } from '../game/effects';
 import { currentDmg, currentPower, opponentOf, remainingHp } from '../game/queries';
+import { cloneData } from '../game/clone';
 import { applyAction } from '../game/reducer';
 import type { GameState, PlayerId } from '../game/types';
 import { attackRefusal, availableChakra, checkAction, isOpenState, mayMulligan } from '../rules';
@@ -121,7 +123,7 @@ function estRiposte(state: GameState, uid: string): boolean {
 // ----- Cartes cachées de l'adversaire : ce que sa liste de deck (publique) laisse possible -----
 
 /** Familles de Soutiens adverses qui changent mes décisions, reconnues sur le texte analysé. */
-type Famille = 'balayage' | 'koIncline' | 'koUn' | 'interruption' | 'renvoi';
+type Famille = 'balayage' | 'koIncline' | 'koUn' | 'interruption' | 'renvoi' | 'annulation';
 
 function familles(cardId: string): Famille[] {
   const sup = cardRules(cardId).support;
@@ -130,6 +132,7 @@ function familles(cardId: string): Famille[] {
   const res: Famille[] = [];
   const k = sup.ops.map((o) => o.k);
   if (k.includes('koAll')) res.push('balayage');
+  if (k.includes('negateLink') && (t === 'supportActivated' || t === 'quick')) res.push('annulation');
   if (t === 'opponentAttack' || t === 'quick') {
     if (k.includes('koChosen')) res.push(sup.choose?.rested ? 'koIncline' : 'koUn');
     if (k.includes('interrupt')) res.push('interruption');
@@ -193,6 +196,16 @@ function risqueAttaque(state: GameState, moi: PlayerId, attacker: string): numbe
   if (nonEx.length) v += proba('koUn') * Math.max(...nonEx) * 0.5;
   v += proba('interruption') * currentDmg(state, attacker) * P.vie * 0.5;
   return v * P.risqueRiposte;
+}
+
+/** Probabilité que l'adversaire annule le Soutien que je viens d'activer (Kakashi, Shisui…). */
+function probaAnnulation(state: GameState, moi: PlayerId): number {
+  const lui = opponentOf(moi);
+  if (state.window?.player !== lui || state.window.kind !== 'support') return 0;
+  const inconnues = inconnuesAdverses(state, lui);
+  if (!inconnues || coutFamille(inconnues, 'annulation') > availableChakra(state, lui)) return 0;
+  const caches = state.players[lui].zones.support.filter((u) => !state.cards[u].faceUp).length;
+  return probaFamille(inconnues, 'annulation', caches);
 }
 
 /**
@@ -365,6 +378,31 @@ function refuse(avant: GameState, apres: GameState): boolean {
   return apres.log.length > avant.log.length && apres.log[apres.log.length - 1].text.startsWith('⚠');
 }
 
+// ----- Mondes possibles : l'IA ne voit pas ce qui est caché -----
+
+/**
+ * Une copie de l'état où ce que `moi` ne voit pas est redistribué au hasard : l'ordre de son deck, et
+ * les cartes de l'adversaire en main, en Soutien face cachée et dans son deck (mêmes cartes au total :
+ * sa liste de deck est publique). Les cartes d'un choix en attente, que `moi` voit, restent en place.
+ */
+function monde(state: GameState, moi: PlayerId, hasard: Hasard): GameState {
+  const s = cloneData(state);
+  const fixes = new Set((state.pending ?? []).flatMap((c) => c.candidates));
+  const redistribuer = (uids: string[]) => {
+    const libres = uids.filter((u) => !fixes.has(u));
+    const ids = libres.map((u) => s.cards[u].cardId);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const k = Math.floor(hasard() * (i + 1));
+      [ids[i], ids[k]] = [ids[k], ids[i]];
+    }
+    libres.forEach((u, i) => (s.cards[u].cardId = ids[i]));
+  };
+  redistribuer([...s.players[moi].zones.deck]);
+  const z = s.players[opponentOf(moi)].zones;
+  redistribuer([...z.hand, ...z.support.filter((u) => !s.cards[u].faceUp), ...z.deck]);
+  return s;
+}
+
 /**
  * Suite d'un coup jusqu'au calme : l'adversaire ne répond pas, `moi` non plus après coup ; les choix
  * en attente prennent le plus de cartes permis (au premier niveau, `moi` choisit au mieux).
@@ -395,12 +433,14 @@ const PROFONDEUR_TOUR = 5;
 const GESTES_DU_TOUR: readonly GameAction['type'][] = ['normalSummon', 'summonEx', 'setSupport', 'activateSupport', 'activateAbility', 'declareAttack', 'recovery'];
 
 /**
- * Niveau difficile : après le coup essayé, la suite du tour jouée au mieux immédiat (quelques gestes) ;
- * la note est la meilleure position atteinte en chemin (on peut toujours s'arrêter).
+ * Niveau difficile : après le coup essayé, la suite du tour jouée au mieux immédiat (quelques gestes).
+ * Renvoie la meilleure note atteinte en chemin (on peut toujours s'arrêter) et la position de fin de
+ * tour correspondante.
  */
-function suiteDuTour(state: GameState, moi: PlayerId): number {
+function suiteDuTour(state: GameState, moi: PlayerId): { note: number; fin: GameState } {
   let s = state;
   let note = evaluer(s, moi, true);
+  let fin = s;
   for (let i = 0; i < PROFONDEUR_TOUR; i++) {
     if (s.gameOver || s.turn.activePlayer !== moi || !isOpenState(s)) break;
     const a = meilleurCoup(s, moi, 1, () => 0.5, 0, true);
@@ -408,25 +448,50 @@ function suiteDuTour(state: GameState, moi: PlayerId): number {
     const apres = applyAction(s, a);
     if (refuse(s, apres)) break;
     s = jusquAuCalme(apres, moi, 1, true);
-    note = Math.max(note, evaluer(s, moi, true));
+    const n = evaluer(s, moi, true);
+    if (n > note) {
+      note = n;
+      fin = s;
+    }
   }
-  return note;
+  return { note, fin };
+}
+
+/** Note d'un coup ; `fin` : la position de fin de tour prévue (niveau difficile, phase principale). */
+function essai(state: GameState, a: GameAction, moi: PlayerId, profondeur: number, fin: boolean): { note: number; finTour: GameState } {
+  if (a.type === 'endTurn' || a.type === 'passResponse') {
+    // Ne rien faire : la position telle quelle (après résolution, pour une riposte refusée).
+    const s = a.type === 'passResponse' ? jusquAuCalme(applyAction(state, a), moi, 1, fin) : state;
+    return { note: evaluer(s, moi, fin), finTour: s };
+  }
+  const apres = applyAction(state, a);
+  if (refuse(state, apres)) return { note: -Infinity, finTour: state };
+  let risque = fin && a.type === 'declareAttack' ? risqueAttaque(state, moi, a.attacker) : 0;
+  // Soutien activé : l'adversaire peut l'annuler (Kakashi, Shisui…) ; on pèse les deux suites.
+  if (fin && a.type === 'activateSupport') {
+    const p = probaAnnulation(apres, moi);
+    if (p > 0) {
+      const annule = cloneData(apres);
+      const lien = annule.chain[annule.chain.length - 1];
+      if (lien) lien.negated = true;
+      const avec = evaluer(jusquAuCalme(apres, moi, 1, fin), moi, fin);
+      const sans = evaluer(jusquAuCalme(annule, moi, 1, fin), moi, fin);
+      risque += p * Math.max(0, avec - sans);
+    }
+  }
+  const calme = jusquAuCalme(apres, moi, profondeur, fin);
+  if (fin && profondeur === 0 && GESTES_DU_TOUR.includes(a.type)) {
+    const suite = suiteDuTour(calme, moi);
+    return { note: suite.note - risque, finTour: suite.fin };
+  }
+  return { note: evaluer(calme, moi, fin) - risque, finTour: calme };
 }
 
 function noteCoup(state: GameState, a: GameAction, moi: PlayerId, profondeur: number, fin: boolean): number {
-  if (a.type === 'endTurn' || a.type === 'passResponse') {
-    // Ne rien faire : la position telle quelle (après résolution, pour une riposte refusée).
-    return evaluer(a.type === 'passResponse' ? jusquAuCalme(applyAction(state, a), moi, 1, fin) : state, moi, fin);
-  }
-  const apres = applyAction(state, a);
-  if (refuse(state, apres)) return -Infinity;
-  const calme = jusquAuCalme(apres, moi, profondeur, fin);
-  const risque = fin && a.type === 'declareAttack' ? risqueAttaque(state, moi, a.attacker) : 0;
-  if (fin && profondeur === 0 && GESTES_DU_TOUR.includes(a.type)) return suiteDuTour(calme, moi) - risque;
-  return evaluer(calme, moi, fin) - risque;
+  return essai(state, a, moi, profondeur, fin).note;
 }
 
-/** Meilleur coup de `moi`, ou null s'il n'a rien à faire. `bruit` : écart aléatoire ajouté aux notes. */
+/** Meilleur coup de `moi` dans cette position, ou null s'il n'a rien à faire. `bruit` : écart aléatoire. */
 function meilleurCoup(state: GameState, moi: PlayerId, profondeur: number, hasard: Hasard, bruit: number, fin = false): GameAction | null {
   const legales = actionsLegales(state, moi);
   if (!legales.length) return null;
@@ -443,6 +508,73 @@ function meilleurCoup(state: GameState, moi: PlayerId, profondeur: number, hasar
     }
   }
   return meilleur;
+}
+
+/**
+ * Tour suivant de l'adversaire joué dans un monde possible (avec les cartes qu'on lui y prête), mes
+ * réponses comprises, jusqu'au début de mon prochain tour.
+ */
+function tourAdverse(state: GameState, moi: PlayerId): GameState {
+  let s = applyAction(state, { type: 'endTurn', player: moi });
+  for (let i = 0; i < 60 && !s.gameOver; i++) {
+    if (s.turn.activePlayer === moi && isOpenState(s)) break;
+    const qui = s.pending?.[0]?.player ?? s.window?.player ?? s.turn.activePlayer;
+    const a = meilleurCoup(s, qui, 1, () => 0.5, 0, false);
+    if (!a) break;
+    const apres = applyAction(s, a);
+    if (refuse(s, apres)) break;
+    s = apres;
+  }
+  return s;
+}
+
+/** Réglages de la recherche selon le niveau. */
+const RECHERCHE: Record<NiveauIA, { mondes: number; plans: number }> = {
+  facile: { mondes: 1, plans: 0 },
+  normal: { mondes: 1, plans: 0 },
+  difficile: { mondes: 2, plans: 3 },
+};
+
+/**
+ * Décision au sommet : chaque coup permis est noté dans quelques mondes possibles (moyenne) ; au
+ * niveau difficile, pendant sa phase principale, les meilleurs plans sont prolongés par le tour
+ * adverse joué dans chaque monde, et départagés sur la position au début de son prochain tour.
+ */
+function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasard): GameAction | null {
+  const legales = actionsLegales(state, moi);
+  if (!legales.length) return null;
+  if (legales.length === 1) return legales[0];
+  const { mondes: nm, plans } = RECHERCHE[niveau];
+  const fin = niveau === 'difficile';
+  const bruit = niveau === 'facile' ? 6 : 0;
+  const mondes = Array.from({ length: nm }, () => monde(state, moi, hasard));
+  const notes = legales.map((a) => {
+    const essais = mondes.map((w) => essai(w, a, moi, 0, fin));
+    let n = essais.reduce((t, e) => t + e.note, 0) / essais.length;
+    if (a.type === 'endTurn' || a.type === 'passResponse') n += 0.5;
+    n += (hasard() - 0.5) * 2 * bruit;
+    return { a, n, fins: essais.map((e) => e.finTour) };
+  });
+  notes.sort((x, y) => y.n - x.n);
+  const principale = state.turn.activePlayer === moi && isOpenState(state) && state.turn.phase === 'main';
+  if (!plans || !principale || notes[0].n >= 50000) return notes[0].a;
+  // Plans retenus : les meilleurs, et toujours « finir le tour maintenant » pour comparaison.
+  const retenus = notes.slice(0, plans);
+  const fin0 = notes.find((x) => x.a.type === 'endTurn');
+  if (fin0 && !retenus.includes(fin0)) retenus.push(fin0);
+  let meilleur = retenus[0];
+  let note = -Infinity;
+  for (const r of retenus) {
+    if (r.n === -Infinity) continue;
+    const apres = r.fins.map((f) => evaluer(tourAdverse(f, moi), moi, false));
+    // La note du tour en cours compte encore un peu (le monde tiré au hasard est bruité).
+    const n = apres.reduce((t, v) => t + v, 0) / apres.length + 0.25 * r.n + (r.a.type === 'endTurn' ? 0.5 : 0);
+    if (n > note) {
+      note = n;
+      meilleur = r;
+    }
+  }
+  return meilleur.a;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -494,7 +626,7 @@ function choisirAvecProfil(state: GameState, moi: PlayerId, niveau: NiveauIA, ha
     return { type: 'endTurn', player: moi, at: Date.now() };
   }
   if (facile && state.window?.player === moi && hasard() < 0.5) return { type: 'passResponse', player: moi };
-  const coup = meilleurCoup(state, moi, 0, hasard, facile ? 6 : 0, niveau === 'difficile');
+  const coup = decider(state, moi, niveau, hasard);
   if (coup?.type === 'endTurn') return { ...coup, at: Date.now() };
   return coup;
 }
