@@ -5,7 +5,7 @@
 // demande que l'adversaire accepte ou refuse. Une coupure laisse RECONNECT_MS pour revenir (même code).
 // Pas de comptes pour l'instant : on partage un code de salle ou un lien d'invitation.
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { newSeed, type GameAction } from '../game/actions';
 import { demoLockedDeck } from '../game/catalog';
 import { createInitialState } from '../game/reducer';
@@ -255,8 +255,8 @@ export function Duel({ accueil }: { accueil: () => void }) {
             <div style={{ fontSize: 24, color: 'var(--encre-rouge)' }}>Annuler ?</div>
             <div style={{ fontSize: 12 }}>L'adversaire demande d'annuler la dernière action.</div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button style={bouton(true)} onClick={() => envoyer([{ type: 'answerUndo', player: moi, accept: true }])}>Accepter</button>
-              <button style={bouton(false)} onClick={() => envoyer([{ type: 'answerUndo', player: moi, accept: false }])}>Refuser</button>
+              <button className="crep-bouton-principal" onClick={() => envoyer([{ type: 'answerUndo', player: moi, accept: true }])}>Accepter</button>
+              <button className="crep-bouton-papier" onClick={() => envoyer([{ type: 'answerUndo', player: moi, accept: false }])}>Refuser</button>
             </div>
           </Parchemin>
         )}
@@ -281,8 +281,8 @@ export function Duel({ accueil }: { accueil: () => void }) {
               </div>
               <ChoixDeck deck={deck} setDeck={setDeck} />
               <div style={{ display: 'flex', gap: 12 }}>
-                <button style={bouton(true)} onClick={creer}>Créer une salle</button>
-                <button style={bouton(false)} onClick={() => setEtape({ type: 'saisie' })}>Rejoindre</button>
+                <button className="crep-bouton-principal" onClick={creer}>Créer une salle</button>
+                <button className="crep-bouton-papier" onClick={() => setEtape({ type: 'saisie' })}>Rejoindre</button>
               </div>
             </>
           )}
@@ -295,15 +295,15 @@ export function Duel({ accueil }: { accueil: () => void }) {
             <>
               <div style={{ fontSize: 28, color: 'var(--encre-rouge)' }}>Salle {etape.code}</div>
               <div style={{ fontSize: 13, lineHeight: 1.5 }}>Envoie ce lien à ton adversaire. La partie commence dès qu'il arrive.</div>
-              <div style={{ fontSize: 12, padding: '8px 10px', background: 'rgba(60,30,20,.08)', borderRadius: 6, userSelect: 'all', wordBreak: 'break-all' }}>{roomUrl(etape.code)}</div>
+              <div style={{ fontSize: 12, padding: '8px 10px', background: 'rgba(255,255,255,.4)', boxShadow: 'inset 0 0 0 1px rgba(107,90,58,.55)', borderRadius: 1, userSelect: 'all', wordBreak: 'break-all' }}>{roomUrl(etape.code)}</div>
               <div style={{ display: 'flex', gap: 12 }}>
                 <button
-                  style={bouton(true)}
+                  className="crep-bouton-principal"
                   onClick={() => void navigator.clipboard?.writeText(roomUrl(etape.code)).then(() => setCopie(true))}
                 >
                   {copie ? 'Lien copié !' : 'Copier le lien'}
                 </button>
-                <button style={bouton(false)} onClick={quitter}>Annuler</button>
+                <button className="crep-bouton-papier" onClick={quitter}>Annuler</button>
               </div>
             </>
           )}
@@ -312,7 +312,7 @@ export function Duel({ accueil }: { accueil: () => void }) {
               <div style={{ fontSize: 28, color: 'var(--encre-rouge)' }}>Salle {etape.code}</div>
               <div style={{ fontSize: 13 }}>Connexion à l'hôte…</div>
               <div>
-                <button style={bouton(false)} onClick={quitter}>Annuler</button>
+                <button className="crep-bouton-papier" onClick={quitter}>Annuler</button>
               </div>
             </>
           )}
@@ -322,7 +322,7 @@ export function Duel({ accueil }: { accueil: () => void }) {
               <div style={{ fontSize: 28, color: 'var(--encre-rouge)' }}>Partie terminée</div>
               <div style={{ fontSize: 13 }}>{etape.message}</div>
               <div>
-                <button style={bouton(true)} onClick={quitter}>Retour à l'accueil</button>
+                <button className="crep-bouton-principal" onClick={quitter}>Retour à l'accueil</button>
               </div>
             </>
           )}
@@ -352,12 +352,13 @@ function Saisie({ initial, rejoindre, retour, children }: { initial: string; rej
         value={code}
         onChange={(e) => setCode(e.target.value)}
         placeholder="Code de la salle"
-        style={{ font: 'inherit', fontSize: 20, padding: '8px 12px', borderRadius: 8, border: '2px solid #6b3a2a', textTransform: 'uppercase' }}
+        className="crep-champ"
+        style={{ fontSize: 20, padding: '8px 12px', textTransform: 'uppercase' }}
       />
       {children}
       <div style={{ display: 'flex', gap: 12 }}>
-        <button type="submit" style={bouton(true)} disabled={!propre}>Rejoindre</button>
-        <button type="button" style={bouton(false)} onClick={retour}>Retour</button>
+        <button type="submit" className="crep-bouton-principal" disabled={!propre}>Rejoindre</button>
+        <button type="button" className="crep-bouton-papier" onClick={retour}>Retour</button>
       </div>
     </form>
   );
@@ -365,17 +366,9 @@ function Saisie({ initial, rejoindre, retour, children }: { initial: string; rej
 
 function Bandeau({ texte }: { texte: string }) {
   return (
-    <div style={{ position: 'absolute', left: '50%', top: 54, transform: 'translateX(-50%)', zIndex: 40, padding: '6px 14px', borderRadius: 8, background: 'rgba(20,14,22,.85)', color: '#fff4c4', fontSize: 13 }}>
+    <div className="crep-etiquette" style={{ position: 'absolute', left: '50%', top: 54, transform: 'translateX(-50%)', zIndex: 40, padding: '6px 14px', color: '#fff4c4', fontSize: 13 }}>
       {texte}
     </div>
   );
 }
 
-function bouton(principal: boolean): CSSProperties {
-  return {
-    font: 'inherit', fontSize: 15, padding: '8px 18px', borderRadius: 8, cursor: 'pointer',
-    border: principal ? '2px solid #b8461c' : '2px solid #6b3a2a',
-    background: principal ? 'linear-gradient(180deg,#f08a2c,#d8541c)' : 'transparent',
-    color: principal ? '#fff' : '#4a2a1e',
-  };
-}

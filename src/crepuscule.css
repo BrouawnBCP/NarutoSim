@@ -154,21 +154,11 @@ a:hover {
   transform: translateY(-58px) scale(1.1);
 }
 
-.crep-phase {
-  cursor: pointer;
-}
-
-.crep-phase:hover {
-  outline: 2px solid rgba(255, 244, 222, 0.45);
-}
 
 .crep-vie {
   cursor: pointer;
 }
 
-.crep-riposte:not(:disabled):hover {
-  background: #3a2236 !important;
-}
 
 .crep-defile {
   scrollbar-width: thin;
@@ -178,7 +168,7 @@ a:hover {
 /* Menu du clic droit (fond sombre). */
 .crep-menu {
   box-sizing: border-box;
-  border-radius: 10px;
+  border-radius: 3px;
   background: #140e16;
   border: 2px solid rgba(255, 244, 222, 0.3);
   box-shadow: 0 10px 24px rgba(10, 5, 15, 0.6);
@@ -201,7 +191,7 @@ a:hover {
   padding: 4px 8px;
   line-height: 1.25;
   border: 0;
-  border-radius: 7px;
+  border-radius: 1px;
   background: transparent;
   color: #fff;
 }
@@ -325,28 +315,428 @@ a:hover {
   scrollbar-color: rgba(107, 90, 58, 0.55) transparent;
 }
 
-/* Boutons sur papier. */
+/* ---------- Boutons et panneaux, direction « Rouleau et ofuda » ----------
+   Maquette : docs/maquettes/boutons-directions.html (direction C, choisie le 20/12/2026).
+   - crep-bouton-principal : bande vermillon tenue par deux petits rouleaux dorés à embouts rouges,
+     qui s'écartent au survol ; s'enfonce à l'appui.
+   - crep-bouton-ofuda     : secondaire sur fond sombre, talisman de papier crème à filet olive.
+   - crep-bouton-papier    : secondaire sur papier, double filet vermillon.
+   - crep-panneau          : fenêtre de la partie (riposte, réponse, choix) en parchemin roulé.
+   Angles presque vifs partout (1 à 2 px) : papier coupé, pas de pilule. */
+.crep-ecran {
+  --vermillon: #b3291b;
+  --creme: #fbf4de;
+  --filet: rgba(107, 90, 58, 0.75);
+  --rouleau-or: linear-gradient(90deg, #8f6c12 0%, #d8b24a 22%, #f6dc84 42%, #e5c25a 62%, #b38b22 85%, #7c5a0c 100%);
+  --papier-ofuda: linear-gradient(180deg, #fbf4de, #ead9ad);
+  --sortie: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.crep-bouton-principal,
+.crep-bouton-ofuda,
 .crep-bouton-papier {
+  position: relative;
+  box-sizing: border-box;
   white-space: nowrap;
-  font-size: 13px;
-  height: 30px;
-  border-radius: 8px;
-  border: 2px solid #6b5a3a;
-  background: transparent;
-  color: var(--encre);
-}
-
-.crep-bouton-papier:hover {
-  background: rgba(107, 90, 58, 0.12);
-}
-
-.crep-bouton-principal {
   font-size: 14px;
+  line-height: 1;
   height: 34px;
-  border-radius: 8px;
+  padding: 0 20px;
   border: 0;
-  background: linear-gradient(100deg, #c8341c, #e88a1a);
-  color: #fff8e6;
+  border-radius: 1px;
+  transition:
+    transform 0.14s var(--sortie),
+    filter 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.crep-bouton-principal:focus-visible,
+.crep-bouton-ofuda:focus-visible,
+.crep-bouton-papier:focus-visible,
+.crep-option:focus-visible,
+.crep-choix-deck:focus-visible {
+  outline: 2px solid #f7c21b;
+  outline-offset: 3px;
+}
+
+/* Principal : la bande laisse 8 px de chaque côté pour ses rouleaux. */
+.crep-bouton-principal {
+  margin: 0 8px;
+  color: #fff4de;
+  text-shadow: 0 1px 0 rgba(80, 10, 5, 0.5);
+  background: linear-gradient(180deg, #c8361f, #a3241c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 190, 0.3),
+    inset 0 -2px 0 rgba(60, 8, 4, 0.25),
+    0 3px 6px rgba(20, 6, 4, 0.45);
+}
+
+.crep-bouton-principal::before,
+.crep-bouton-principal::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 9px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--rouleau-or);
+  border-top: 4px solid #8d2434;
+  border-bottom: 4px solid #8d2434;
+  box-shadow: 0 1px 3px rgba(20, 6, 4, 0.5);
+  transition: transform 0.2s var(--sortie);
+}
+
+.crep-bouton-principal::before {
+  left: -7px;
+}
+
+.crep-bouton-principal::after {
+  right: -7px;
+}
+
+.crep-bouton-principal:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.crep-bouton-principal:not(:disabled):hover::before {
+  transform: translateX(-3px);
+}
+
+.crep-bouton-principal:not(:disabled):hover::after {
+  transform: translateX(3px);
+}
+
+.crep-bouton-principal:not(:disabled):active {
+  transform: translateY(1px);
+  filter: brightness(0.94);
+  box-shadow:
+    inset 0 2px 5px rgba(40, 5, 0, 0.5),
+    0 1px 2px rgba(20, 6, 4, 0.45);
+}
+
+.crep-bouton-principal:disabled {
+  filter: grayscale(0.8) brightness(0.8);
+  opacity: 0.55;
+}
+
+/* Petit format (barre du haut). */
+.crep-bouton-principal.petit,
+.crep-bouton-ofuda.petit {
+  height: 24px;
+  font-size: 12px;
+  padding: 0 12px;
+}
+
+.crep-bouton-principal.petit::before,
+.crep-bouton-principal.petit::after {
+  top: -4px;
+  bottom: -4px;
+  width: 8px;
+  border-top-width: 3px;
+  border-bottom-width: 3px;
+}
+
+/* Secondaire sur fond sombre : talisman de papier. */
+.crep-bouton-ofuda {
+  height: 30px;
+  font-size: 13px;
+  padding: 0 14px;
+  color: var(--encre);
+  background: var(--papier-ofuda);
+  box-shadow:
+    inset 0 0 0 2px #f8efd5,
+    inset 0 0 0 3px var(--filet),
+    0 2px 4px rgba(10, 5, 15, 0.45);
+}
+
+.crep-bouton-ofuda:not(:disabled):hover {
+  transform: translateY(-1px) rotate(-0.8deg);
+  box-shadow:
+    inset 0 0 0 2px #f8efd5,
+    inset 0 0 0 3px var(--encre-rouge),
+    0 4px 7px rgba(10, 5, 15, 0.5);
+}
+
+.crep-bouton-ofuda:not(:disabled):active {
+  transform: translateY(1px);
+  filter: brightness(0.94);
+}
+
+.crep-bouton-ofuda:disabled {
+  opacity: 0.4;
+  filter: sepia(0.4);
+}
+
+/* Secondaire sur papier : cadre vermillon doublé. */
+.crep-bouton-papier {
+  height: 30px;
+  font-size: 13px;
+  padding: 0 14px;
+  color: var(--encre-rouge);
+  background-color: transparent;
+  box-shadow:
+    inset 0 0 0 1.5px var(--encre-rouge),
+    inset 0 0 0 3.5px rgba(246, 236, 208, 0.9),
+    inset 0 0 0 4.5px rgba(163, 36, 28, 0.4);
+}
+
+.crep-bouton-papier:not(:disabled):hover {
+  background-color: rgba(163, 36, 28, 0.08);
+}
+
+.crep-bouton-papier:not(:disabled):active {
+  background-color: rgba(163, 36, 28, 0.16);
+  transform: translateY(1px);
+}
+
+.crep-bouton-papier:disabled {
+  opacity: 0.4;
+}
+
+/* Barre du haut et pastilles de phase. */
+.crep-barre {
+  background: var(--nuit, #140e16);
+  box-shadow: 0 1px 0 rgba(216, 178, 74, 0.3);
+}
+
+.crep-phase-pastille {
+  font-size: 12px;
+  padding: 3px 11px;
+  border-radius: 1px;
+  color: #fff4de;
+  transition: background-color 0.15s;
+}
+
+.crep-phase {
+  cursor: pointer;
+}
+
+.crep-phase:hover {
+  background: rgba(255, 244, 222, 0.12);
+}
+
+.crep-phase-pastille.on {
+  color: var(--encre);
+  background: var(--papier-ofuda);
+  box-shadow:
+    inset 0 0 0 1.5px #f8efd5,
+    inset 0 0 0 2.5px var(--encre-rouge);
+}
+
+/* Fenêtres de la partie : parchemin roulé (rouleau doré à gauche). La position reste en ligne. */
+.crep-panneau {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px 12px 32px;
+  color: var(--encre);
+  border-radius: 2px 6px 6px 2px;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.55), transparent 60%),
+    linear-gradient(180deg, #fbf4de 0%, #f4e7c4 55%, #ead9ad 100%);
+  box-shadow:
+    inset 0 0 0 5px #f8efd5,
+    inset 0 0 0 7px var(--filet),
+    0 10px 22px rgba(10, 5, 15, 0.55);
+  animation: crep-derouler-panneau 0.28s var(--sortie) both;
+}
+
+/* Le rouleau et l'ombre dépassent du papier : la découpe garde une marge. */
+@keyframes crep-derouler-panneau {
+  from {
+    clip-path: inset(-30px 100% -30px -30px);
+  }
+  to {
+    clip-path: inset(-30px -30px -30px -30px);
+  }
+}
+
+.crep-panneau::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -7px;
+  bottom: -7px;
+  width: 24px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--rouleau-or);
+  border-top: 9px solid #8d2434;
+  border-bottom: 9px solid #8d2434;
+  box-shadow: 2px 0 4px rgba(60, 40, 10, 0.45);
+}
+
+/* Panneau d'attente : plus discret. */
+.crep-panneau.attente {
+  gap: 4px;
+  box-shadow:
+    inset 0 0 0 5px #f8efd5,
+    inset 0 0 0 7px var(--filet),
+    0 6px 14px rgba(10, 5, 15, 0.45);
+}
+
+.crep-panneau-titre {
+  font-size: 24px;
+  line-height: 1.05;
+  padding-bottom: 5px;
+  color: var(--encre-rouge);
+  background: linear-gradient(90deg, var(--encre-rouge), rgba(163, 36, 28, 0.7) 70%, transparent) left bottom / 100% 3px no-repeat;
+}
+
+.crep-panneau-note {
+  font-size: 11px;
+  color: var(--encre-douce);
+}
+
+.crep-panneau-texte {
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* Choix dans un panneau (Soutien à activer). */
+.crep-option {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 9px;
+  flex-shrink: 0;
+  text-align: left;
+  color: var(--encre);
+  border: 0;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 0 0 1px rgba(107, 90, 58, 0.55);
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.14s var(--sortie);
+}
+
+.crep-option:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 0 0 1.5px var(--encre-rouge);
+}
+
+.crep-option:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.crep-option:disabled {
+  opacity: 0.45;
+}
+
+.crep-option.choisie {
+  box-shadow: inset 0 0 0 2px var(--encre-rouge);
+  background: rgba(163, 36, 28, 0.1);
+}
+
+/* Coût en Chakra : petit sceau vermillon. */
+.crep-cout {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #fff4de;
+  border-radius: 2px;
+  background: var(--vermillon);
+  box-shadow:
+    inset 0 0 0 1.5px var(--vermillon),
+    inset 0 0 0 2.5px rgba(255, 236, 210, 0.75);
+}
+
+/* Carte à choisir dans le panneau « Choisis ». */
+.crep-candidat {
+  box-shadow: inset 0 0 0 0 transparent;
+  transition:
+    transform 0.14s var(--sortie),
+    box-shadow 0.15s;
+}
+
+.crep-candidat:hover {
+  transform: translateY(-2px);
+}
+
+/* Choix d'un deck (accueil Libre / Duel). */
+.crep-choix-deck {
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 180px;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--encre);
+  border: 0;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(107, 90, 58, 0.55);
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.crep-choix-deck:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.crep-choix-deck[aria-checked='true'] {
+  background: rgba(163, 36, 28, 0.08);
+  box-shadow:
+    inset 0 0 0 2px var(--encre-rouge),
+    inset 0 0 0 4px rgba(246, 236, 208, 0.9),
+    inset 0 0 0 5px rgba(163, 36, 28, 0.35);
+}
+
+/* Champ de saisie sur papier. */
+.crep-champ {
+  font: inherit;
+  color: var(--encre);
+  background: rgba(255, 255, 255, 0.45);
+  border: 0;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1.5px var(--filet);
+  outline: none;
+}
+
+.crep-champ:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--encre-rouge);
+}
+
+.crep-champ::placeholder {
+  color: rgba(122, 90, 42, 0.7);
+}
+
+/* Étiquette sur la table (journal, messages) : plaque d'encre bordée d'or. */
+.crep-etiquette {
+  box-sizing: border-box;
+  color: #fff;
+  border-radius: 2px;
+  background: rgba(20, 14, 22, 0.86);
+  border-top: 2px solid rgba(216, 178, 74, 0.55);
+  border-bottom: 2px solid rgba(216, 178, 74, 0.55);
+  box-shadow: 0 6px 14px rgba(10, 5, 15, 0.4);
+}
+
+/* Refus ⚠ : talisman d'avertissement. */
+.crep-alerte {
+  box-sizing: border-box;
+  color: var(--encre);
+  border-radius: 1px;
+  background: var(--papier-ofuda);
+  box-shadow:
+    inset 0 0 0 2px #f8efd5,
+    inset 0 0 0 3.5px var(--encre-rouge),
+    0 8px 20px rgba(10, 5, 15, 0.6);
 }
 
 /* Accueil : le grand mot flotte (zoom / dézoom très léger) et surgit à chaque changement de mode. */

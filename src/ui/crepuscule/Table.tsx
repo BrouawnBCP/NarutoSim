@@ -1111,17 +1111,12 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     const a = def(attaque.attaquant);
     const liste = ripostes(attaque).slice(0, 3);
     return (
-      <div
-        style={{
-          position: 'absolute', left: 960, top: 166, width: 300, height: 248, boxSizing: 'border-box', borderRadius: 14, background: INK, border: '3px solid #f28a1d',
-          padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, boxShadow: '0 0 30px rgba(242,138,29,.35)',
-        }}
-      >
+      <div className="crep-panneau" style={{ left: 960, top: 166, width: 300, height: 248, zIndex: 40 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-          <div style={{ fontSize: 26, lineHeight: 1, background: 'linear-gradient(100deg,#e2471c,#f7d21b)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Riposte !</div>
-          <div style={{ fontSize: 11, color: '#fff4c4' }}>Chakra dispo : {availableChakra(state, defenseur)}</div>
+          <div className="crep-panneau-titre">Riposte !</div>
+          <div className="crep-panneau-note" style={{ marginLeft: 'auto' }}>Chakra dispo : {availableChakra(state, defenseur)}</div>
         </div>
-        <div style={{ fontSize: 11, color: '#fff' }}>
+        <div className="crep-panneau-texte">
           {nomAffiche(a)} attaque {surLeader ? 'ton Leader' : nomAffiche(def(attaque.cible))} · {surLeader ? `DMG ${a?.dmg ?? 0}` : `POW ${currentPower(state, attaque.attaquant)}`}
         </div>
         {liste.map((r) => {
@@ -1129,24 +1124,20 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
           return (
             <button
               key={r.uid}
-              className="crep-riposte"
+              className="crep-option"
               disabled={!r.jouable}
               onClick={() => {
                 setChoisie(r.uid);
                 act({ type: 'flipChakra', player: defenseur, count: r.cout, faceUp: false }, { type: 'flip', uid: r.uid });
               }}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', height: 38, padding: '0 8px', borderRadius: 9,
-                border: `2px solid ${r.jouable ? JAUNE : 'rgba(255,244,222,.35)'}`, background: FOND_CARTE, color: '#fff', opacity: r.jouable ? 1 : 0.6,
-              }}
             >
-              <span style={{ width: 24, height: 24, flexShrink: 0, borderRadius: '50%', background: '#f28a1d', color: INK, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{r.cout}</span>
+              <span className="crep-cout">{r.cout}</span>
               <span style={{ fontSize: 12, flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s?.nom}</span>
-              <span style={{ fontSize: 10, color: '#fff4c4', flexShrink: 0 }}>{nomAffiche(r.def)}</span>
+              <span className="crep-panneau-note" style={{ fontSize: 10, flexShrink: 0 }}>{nomAffiche(r.def)}</span>
             </button>
           );
         })}
-        <button onClick={passer} style={{ marginTop: 'auto', height: 30, borderRadius: 9, border: '2px solid #fff4de', background: 'transparent', color: '#fff', fontSize: 13 }}>
+        <button onClick={passer} className="crep-bouton-papier" style={{ marginTop: 'auto', flexShrink: 0 }}>
           Passer · Espace
         </button>
       </div>
@@ -1155,10 +1146,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
 
   // ----- Mode assisté : fenêtre de réponse (riposte, chaîne) et choix de cartes -----
 
-  const cadrePanneau = (bord: string): CSSProperties => ({
-    position: 'absolute', left: 960, top: 166, width: 300, maxHeight: 300, boxSizing: 'border-box', borderRadius: 14, background: INK, border: `3px solid ${bord}`,
-    padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, boxShadow: '0 0 30px rgba(242,138,29,.35)', zIndex: 40,
-  });
+  const cadrePanneau: CSSProperties = { left: 960, top: 166, width: 300, maxHeight: 300, zIndex: 40 };
 
   const contexteCombat = (() => {
     const b = state.battle;
@@ -1177,9 +1165,9 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     if (!assiste || !w || choix) return null;
     if (!peutAgir(w.player)) {
       return (
-        <div style={{ ...cadrePanneau('#6b5a3a'), height: 'auto' }}>
-          <div style={{ fontSize: 16, color: '#fff4c4' }}>En attente de la riposte adverse…</div>
-          <div style={{ fontSize: 11, color: '#fff' }}>{contexteCombat}</div>
+        <div className="crep-panneau attente" style={cadrePanneau}>
+          <div style={{ fontSize: 16, color: 'var(--encre-rouge)' }}>En attente de la riposte adverse…</div>
+          <div className="crep-panneau-texte">{contexteCombat}</div>
         </div>
       );
     }
@@ -1189,48 +1177,41 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       .map((u) => ({ uid: u, d: def(u)!, refus: supportRefusal(state, joueur, u) }))
       .filter((o) => o.refus === null || /Chakra nécessaires/.test(o.refus));
     return (
-      <div style={cadrePanneau('#f28a1d')}>
+      <div className="crep-panneau" style={cadrePanneau}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-          <div style={{ fontSize: 26, lineHeight: 1, background: 'linear-gradient(100deg,#e2471c,#f7d21b)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-            {w.kind === 'attack' ? 'Riposte !' : 'Réponse ?'}
-          </div>
-          <div style={{ fontSize: 11, color: '#fff4c4' }}>Chakra dispo : {availableChakra(state, joueur)}</div>
+          <div className="crep-panneau-titre">{w.kind === 'attack' ? 'Riposte !' : 'Réponse ?'}</div>
+          <div className="crep-panneau-note" style={{ marginLeft: 'auto' }}>Chakra dispo : {availableChakra(state, joueur)}</div>
         </div>
-        <div style={{ fontSize: 11, color: '#fff' }}>
+        <div className="crep-panneau-texte">
           {enLigne ? '' : `${nomJoueur(joueur)} · `}{contexteCombat}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto', minHeight: 0 }}>
-          {options.length === 0 && <div style={{ fontSize: 11, color: '#fff4c4', opacity: 0.8 }}>Aucun Soutien activable maintenant.</div>}
+          {options.length === 0 && <div className="crep-panneau-note">Aucun Soutien activable maintenant.</div>}
           {options.map((o) => {
             const jouable = o.refus === null;
             const depuisMain = zones(joueur).hand.includes(o.uid);
             return (
               <button
                 key={o.uid}
-                className="crep-riposte"
+                className="crep-option"
                 disabled={!jouable}
                 title={o.refus ?? o.d.support!.text}
                 onClick={() => {
                   setChoisie(o.uid);
                   activerSoutien(o.uid);
                 }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', minHeight: 38, padding: '0 8px', borderRadius: 9, flexShrink: 0,
-                  border: `2px solid ${jouable ? JAUNE : 'rgba(255,244,222,.35)'}`, background: FOND_CARTE, color: '#fff', opacity: jouable ? 1 : 0.6,
-                }}
               >
-                <span style={{ width: 24, height: 24, flexShrink: 0, borderRadius: '50%', background: '#f28a1d', color: INK, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>
-                  {o.d.supportCost ?? 0}
-                </span>
+                <span className="crep-cout">{o.d.supportCost ?? 0}</span>
                 <span style={{ fontSize: 12, flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.d.support!.name}</span>
-                <span style={{ fontSize: 10, color: '#fff4c4', flexShrink: 0 }}>{depuisMain ? 'main' : nomAffiche(o.d)}</span>
+                <span className="crep-panneau-note" style={{ fontSize: 10, flexShrink: 0 }}>{depuisMain ? 'main' : nomAffiche(o.d)}</span>
               </button>
             );
           })}
         </div>
         <button
           onClick={() => act({ type: 'passResponse', player: joueur })}
-          style={{ marginTop: 'auto', height: 30, flexShrink: 0, borderRadius: 9, border: '2px solid #fff4de', background: 'transparent', color: '#fff', fontSize: 13 }}
+          className="crep-bouton-papier"
+          style={{ marginTop: 'auto', flexShrink: 0 }}
         >
           Passer · Espace
         </button>
@@ -1246,9 +1227,9 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     if (!c && assiste && attente) {
       if (!peutAgir(attente.player)) {
         return (
-          <div style={{ ...cadrePanneau('#6b5a3a'), height: 'auto' }}>
-            <div style={{ fontSize: 16, color: '#fff4c4' }}>L'adversaire fait un choix…</div>
-            <div style={{ fontSize: 11, color: '#fff' }}>{nomAffiche(def(attente.source))}</div>
+          <div className="crep-panneau attente" style={cadrePanneau}>
+            <div style={{ fontSize: 16, color: 'var(--encre-rouge)' }}>L'adversaire fait un choix…</div>
+            <div className="crep-panneau-texte">{nomAffiche(def(attente.source))}</div>
           </div>
         );
       }
@@ -1274,40 +1255,36 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       return ({ leader: 'Leader', characters: 'en jeu', hand: 'main', deck: 'deck', trash: 'défausse', support: 'Soutien' } as Record<string, string>)[at.zone] + camp;
     };
     return (
-      <div
-        style={{
-          position: 'absolute', left: 290, top: 150, width: 700, boxSizing: 'border-box', borderRadius: 14, background: INK, border: `3px solid ${JAUNE}`,
-          padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8, boxShadow: '0 0 40px rgba(247,194,27,.35)', zIndex: 45,
-        }}
-      >
-        <div style={{ fontSize: 18, color: JAUNE }}>{courant.titre}</div>
-        <div style={{ fontSize: 12, color: '#fff' }}>{courant.consigne}</div>
-        <div style={{ fontSize: 11, color: '#fff4c4' }}>
+      <div className="crep-panneau" style={{ left: 290, top: 150, width: 700, gap: 8, padding: '14px 18px 14px 36px', zIndex: 45 }}>
+        <div className="crep-panneau-titre" style={{ fontSize: 20 }}>{courant.titre}</div>
+        <div style={{ fontSize: 12.5, lineHeight: 1.45 }}>{courant.consigne}</div>
+        <div className="crep-panneau-note">
           {courant.min === courant.max ? `Choisis ${courant.max} carte(s)` : `Choisis de ${courant.min} à ${courant.max} carte(s)`} · {selection.length} choisie(s)
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, maxHeight: 290, overflowY: 'auto', padding: 2 }}>
-          {courant.candidats.length === 0 && <div style={{ fontSize: 12, color: '#fff4c4' }}>Aucune carte possible.</div>}
+          {courant.candidats.length === 0 && <div className="crep-panneau-note" style={{ fontSize: 12 }}>Aucune carte possible.</div>}
           {courant.candidats.map((uid) => (
             <div key={uid} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
               <div
+                className="crep-candidat"
                 onClick={() => basculer(uid)}
                 onMouseEnter={() => setSurvol(uid)}
                 onMouseLeave={() => setSurvol(null)}
                 style={{
                   position: 'relative', width: 74, height: 104, boxSizing: 'border-box', borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: FOND_CARTE,
-                  display: 'flex', flexDirection: 'column', border: `3px solid ${selection.includes(uid) ? JAUNE : '#6b5a3a'}`,
-                  boxShadow: selection.includes(uid) ? '0 0 14px rgba(247,194,27,.8)' : undefined, color: '#fff',
+                  display: 'flex', flexDirection: 'column', border: `3px solid ${selection.includes(uid) ? 'var(--encre-rouge)' : '#6b5a3a'}`,
+                  boxShadow: selection.includes(uid) ? '0 0 0 2px #f8efd5, 0 0 0 3.5px var(--encre-rouge), 0 4px 8px rgba(60,20,10,.35)' : '0 2px 4px rgba(60,40,10,.3)', color: '#fff',
                 }}
               >
                 <Recto cardId={state.cards[uid]?.cardId} pow={currentPower(state, uid)} />
               </div>
-              <div style={{ fontSize: 9, color: '#fff4c4' }}>{lieu(uid)}</div>
+              <div style={{ fontSize: 9, color: 'var(--encre-douce)' }}>{lieu(uid)}</div>
             </div>
           ))}
         </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           {annulable && (
-            <button onClick={() => setChoix(null)} style={{ height: 30, padding: '0 16px', borderRadius: 9, border: '2px solid #fff4de', background: 'transparent', color: '#fff', fontSize: 13 }}>
+            <button onClick={() => setChoix(null)} className="crep-bouton-papier">
               Annuler · Échap
             </button>
           )}
@@ -1318,7 +1295,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
               setChoix(null);
               setSelection([]);
             }}
-            style={{ height: 30, padding: '0 16px', borderRadius: 9, border: `2px solid ${JAUNE}`, background: ok ? JAUNE : 'transparent', color: ok ? INK : '#fff', fontSize: 13, opacity: ok ? 1 : 0.6 }}
+            className="crep-bouton-principal"
+            style={{ height: 30 }}
           >
             Valider
           </button>
@@ -1338,9 +1316,9 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     const lignes = state.log.filter((e) => !(enLigne && e.text.startsWith('⚠') && e.player !== MOI)).slice(-9);
     return (
       <div
+        className="crep-etiquette"
         style={{
-          position: 'absolute', left: 1030, top: 466, width: 236, boxSizing: 'border-box', borderRadius: 10, background: 'rgba(20,14,22,.82)',
-          border: '2px solid rgba(255,244,222,.25)', padding: '5px 8px', color: '#fff', zIndex: 30,
+          position: 'absolute', left: 1030, top: 466, width: 236, padding: '5px 9px', zIndex: 30,
         }}
       >
         <div
@@ -1567,11 +1545,11 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     end: 'Fin : passer au tour suivant',
   };
 
-  const boutonPetit: CSSProperties = { fontSize: 11, padding: '3px 0', width: 76, borderRadius: 8, border: '2px solid #fff4de', background: 'transparent', color: '#fff' };
+  const boutonPetit: CSSProperties = { width: 78, padding: 0 };
   const pioche = (p: PlayerId, top: number, enLigne = false) => (
     <div style={{ position: 'absolute', left: enLigne ? 24 : 14, top, display: 'flex', flexDirection: enLigne ? 'row' : 'column', gap: 8 }}>
-      <button style={boutonPetit} onClick={() => act({ type: 'draw', player: p, count: 1 })}>Piocher</button>
-      <button style={boutonPetit} onClick={() => act({ type: 'shuffle', zone: { player: p, zone: 'deck' }, seed: newSeed() })}>Mélanger</button>
+      <button className="crep-bouton-ofuda petit" style={boutonPetit} onClick={() => act({ type: 'draw', player: p, count: 1 })}>Piocher</button>
+      <button className="crep-bouton-ofuda petit" style={boutonPetit} onClick={() => act({ type: 'shuffle', zone: { player: p, zone: 'deck' }, seed: newSeed() })}>Mélanger</button>
     </div>
   );
 
@@ -1589,12 +1567,13 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       {refus && (
         <div
           onClick={() => setRefus(null)}
-          style={{ position: 'absolute', left: 440, top: 44, width: 400, zIndex: 60, padding: '8px 14px', borderRadius: 10, background: '#2a0f14', border: '2px solid #f7c21b', color: '#fff4de', fontSize: 13, textAlign: 'center', boxShadow: '0 8px 20px rgba(10,5,15,.6)', cursor: 'pointer' }}
+          className="crep-alerte"
+          style={{ position: 'absolute', left: 440, top: 44, width: 400, zIndex: 60, padding: '9px 16px', fontSize: 13, textAlign: 'center', cursor: 'pointer' }}
         >
-          ⚠ {refus}
+          <span style={{ color: 'var(--encre-rouge)' }}>⚠</span> {refus}
         </div>
       )}
-      <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 34, background: INK, display: 'flex', alignItems: 'center', gap: 16, padding: '0 18px', boxSizing: 'border-box' }}>
+      <div className="crep-barre" style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 34, display: 'flex', alignItems: 'center', gap: 16, padding: '0 18px', boxSizing: 'border-box' }}>
         <div className="crep-lien" title="Menu de la partie" style={{ fontSize: 15, color: '#fff4c4' }} onClick={menuPartie} onContextMenu={menuPartie}>
           {enJeu ? `Tour ${tour.number} · ${actif === MOI ? 'Toi' : 'Adversaire'}` : 'Avant-partie'}
           <span style={{ fontSize: 11, opacity: 0.7, marginLeft: 8 }}>{state.settings.assisted ? '· Règles auto' : '· Bac à sable'}</span>
@@ -1606,9 +1585,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
               <div
                 key={ph.id}
                 title={assiste && (ph.id === 'refresh' || ph.id === 'draw') ? `${titresPhases[ph.id].split(' :')[0]} : automatique au début du tour (règles auto)` : titresPhases[ph.id]}
-                className={enJeu && ph.id !== 'main' && (!assiste || ph.id === 'end') ? 'crep-phase' : undefined}
+                className={`crep-phase-pastille${on ? ' on' : ''}${enJeu && ph.id !== 'main' && (!assiste || ph.id === 'end') ? ' crep-phase' : ''}`}
                 onClick={() => clicPhase(ph.id)}
-                style={{ fontSize: 12, padding: '2px 12px', borderRadius: 12, background: on ? '#f28a1d' : 'transparent', color: on ? INK : '#fff' }}
               >
                 {ph.label}
               </div>
@@ -1619,14 +1597,14 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
           onClick={annuler}
           disabled={session.past.length === 0}
           title="Annuler la dernière action (Ctrl+Z)"
-          style={{ fontSize: 12, padding: '3px 12px', borderRadius: 8, border: '2px solid #fff4de', background: 'transparent', color: '#fff', opacity: session.past.length === 0 ? 0.45 : 1 }}
+          className="crep-bouton-ofuda petit"
         >
           Annuler
         </button>
         <button
           onClick={() => clicPhase('end')}
           disabled={!enJeu}
-          style={{ fontSize: 12, padding: '3px 12px', borderRadius: 8, border: 0, background: 'linear-gradient(100deg,#e2471c,#f7a21b)', color: '#1b1320', opacity: enJeu ? 1 : 0.45 }}
+          className="crep-bouton-principal petit"
         >
           Fin du tour
         </button>

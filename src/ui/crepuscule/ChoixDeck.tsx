@@ -39,14 +39,9 @@ export function ChoixDeck({ deck, setDeck, titre = 'Ton deck' }: { deck: string;
               role="radio"
               aria-checked={choisi}
               onClick={() => setDeck(d.id)}
-              style={{
-                font: 'inherit', cursor: 'pointer', textAlign: 'left', padding: '8px 12px', borderRadius: 8, minWidth: 180,
-                border: `3px solid ${choisi ? '#d8541c' : 'rgba(107,58,42,.35)'}`,
-                background: choisi ? 'rgba(240,138,44,.15)' : 'transparent', color: '#3a2218',
-                display: 'flex', alignItems: 'center', gap: 10,
-              }}
+              className="crep-choix-deck"
             >
-              <span style={{ width: 14, height: 40, borderRadius: 4, background: couleurCarte(leader), flex: 'none' }} />
+              <span style={{ width: 10, height: 40, borderRadius: 1, background: couleurCarte(leader), flex: 'none' }} />
               <span>
                 <span style={{ display: 'block', fontSize: 15 }}>{nomAffiche(leader)}</span>
                 <span style={{ display: 'block', fontSize: 11, opacity: 0.75 }}>{d.name} · {total} cartes</span>
@@ -94,8 +89,8 @@ export function ChoixLibre({ jouer, retour }: { jouer: (moi: string, adversaire:
           <ChoixDeck deck={moi} setDeck={setMoi} titre="Ton deck (en bas)" />
           <ChoixDeck deck={lui} setDeck={setLui} titre="Deck adverse (en haut)" />
           <div style={{ display: 'flex', gap: 12 }}>
-            <button style={bouton(true)} onClick={lancer}>Jouer</button>
-            <button style={bouton(false)} onClick={retour}>Retour</button>
+            <button className="crep-bouton-principal" onClick={lancer}>Jouer</button>
+            <button className="crep-bouton-papier" onClick={retour}>Retour</button>
           </div>
         </Parchemin>
         <BandeauBas texte="Tu joues les deux côtés, avec les règles auto." />
@@ -105,11 +100,3 @@ export function ChoixLibre({ jouer, retour }: { jouer: (moi: string, adversaire:
   );
 }
 
-function bouton(principal: boolean) {
-  return {
-    font: 'inherit', fontSize: 15, padding: '8px 18px', borderRadius: 8, cursor: 'pointer',
-    border: principal ? '2px solid #b8461c' : '2px solid #6b3a2a',
-    background: principal ? 'linear-gradient(180deg,#f08a2c,#d8541c)' : 'transparent',
-    color: principal ? '#fff' : '#4a2a1e',
-  } as const;
-}

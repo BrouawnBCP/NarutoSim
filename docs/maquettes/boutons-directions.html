@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — boutons et panneaux, trois directions</title>
+<style>
+/* Trois directions pour les boutons et les panneaux de l'interface Crépuscule, à comparer en situation
+   (table factice 1280 × 720) puis état par état. Dessin original en CSS, sans image ni logo.
+   Choisir la direction avec les onglets du haut ; survoler / appuyer pour juger les vrais états. */
+@font-face { font-family: 'Potta One'; src: url('../../node_modules/@fontsource/potta-one/files/potta-one-latin-400-normal.woff2') format('woff2'); }
+
+:root {
+  --encre: #2b1b12; --encre-douce: #7a5a2a; --vermillon: #b3291b; --vermillon-clair: #c8361f;
+  --creme: #fff4de; --olive: #6b5a3a; --nuit: #140e16; --or: #d8b24a;
+  --rouleau: linear-gradient(90deg,#8f6c12 0%,#d8b24a 22%,#f6dc84 42%,#e5c25a 62%,#b38b22 85%,#7c5a0c 100%);
+  --embout: linear-gradient(90deg,#4a0f19 0%,#8d2434 25%,#c44a58 45%,#9b2a3a 70%,#4a0f19 100%);
+  --papier: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.55), transparent 60%), linear-gradient(180deg,#fbf4de 0%,#f4e7c4 55%,#ead9ad 100%);
+}
+html, body { margin: 0; background: #1a1424; font-family: 'Potta One', sans-serif; color: #fff; }
+::selection { background: rgba(179,41,27,.55); color: #fff4de; }
+.page { width: 1280px; margin: 0 auto; padding: 18px 0 60px; }
+h1 { font-weight: 400; font-size: 26px; margin: 0 0 4px; color: #fff4c4; }
+h2 { font-weight: 400; font-size: 19px; margin: 34px 0 10px; color: #fff4c4; }
+p.note { font-size: 13px; line-height: 1.55; color: #e9dcc4; margin: 0 0 12px; max-width: 900px; }
+
+/* Onglets de direction. */
+.onglets { display: flex; gap: 10px; margin: 14px 0 6px; }
+.onglets label { cursor: pointer; padding: 8px 16px; font-size: 14px; color: #e9dcc4; border: 1.5px solid rgba(255,244,222,.25); border-radius: 4px; }
+.onglets input { display: none; }
+.onglets input:checked + span { color: #fff4c4; }
+.onglets label:has(input:checked) { border-color: #f7c21b; background: rgba(247,194,27,.1); }
+.resume { font-size: 13px; color: #e9dcc4; line-height: 1.55; min-height: 40px; max-width: 980px; }
+
+/* ---------- Table factice ---------- */
+.ecran { width: 1280px; height: 720px; position: relative; overflow: hidden; border-radius: 4px;
+  background: linear-gradient(180deg,#2a2140 0%,#4a3a62 40%,#7a5a78 75%,#9c7078 100%); }
+.case { position: absolute; width: 74px; height: 104px; border-radius: 6px; box-sizing: border-box; border: 1.5px solid rgba(255,244,222,.4); background: rgba(20,14,22,.28); }
+.chakra { position: absolute; width: 40px; height: 56px; border-radius: 5px; background: #fff4de; border: 3px solid #f28a1d; box-sizing: border-box; }
+.barre { position: absolute; left: 0; top: 0; width: 1280px; height: 38px; display: flex; align-items: center; padding: 0 14px; box-sizing: border-box; gap: 10px; }
+.barre .tour { font-size: 15px; color: #fff4c4; }
+.barre .tour small { font-size: 11px; color: rgba(255,244,222,.6); }
+.phases { display: flex; gap: 4px; margin: 0 auto; }
+.actions-haut { display: flex; gap: 8px; }
+.pile-btns { position: absolute; display: flex; flex-direction: column; gap: 6px; }
+
+/* Parchemin (identique à src/crepuscule.css). */
+.parchemin { --roul: 24px; position: absolute; box-sizing: border-box; padding-left: calc(var(--roul) - 6px); filter: drop-shadow(0 10px 18px rgba(10,5,15,.55)); }
+.papier { position: relative; box-sizing: border-box; color: var(--encre); border-radius: 2px 6px 6px 2px; background: var(--papier);
+  box-shadow: inset 0 0 0 5px #f8efd5, inset 0 0 0 7px rgba(107,90,58,.75), inset 0 0 18px rgba(140,110,60,.35); }
+.rouleau { position: absolute; left: 0; top: -7px; bottom: -7px; width: var(--roul); border-radius: 7px; background: var(--rouleau); box-shadow: 2px 0 4px rgba(60,40,10,.45); z-index: 2; }
+.rouleau::before, .rouleau::after { content: ''; position: absolute; left: -3px; right: -3px; height: 10px; border-radius: 5px; background: var(--embout); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.rouleau::before { top: -5px; } .rouleau::after { bottom: -5px; }
+.titre-rouge { font-size: 26px; color: #a3241c; line-height: 1.1; }
+.texte { font-size: 12.5px; line-height: 1.5; }
+.mini-carte { width: 64px; height: 90px; border-radius: 6px; background: linear-gradient(160deg,#3a2a52,#1c1424); border: 2px solid #6b5a3a; }
+
+/* ---------- Boutons : base commune ---------- */
+.btn { font: inherit; cursor: pointer; position: relative; white-space: nowrap; padding: 0; border: 0; background: none; color: inherit;
+  transition: transform .14s cubic-bezier(.2,.8,.2,1), filter .15s, background-color .15s, border-color .15s, box-shadow .15s, color .15s; }
+.btn:focus-visible { outline: 2px solid #f7c21b; outline-offset: 3px; }
+.btn:disabled { cursor: default; }
+.principal { height: 36px; padding: 0 22px; font-size: 14px; }
+.second, .papier-btn { height: 30px; padding: 0 16px; font-size: 13px; }
+.petit { height: 24px; width: 80px; font-size: 11px; }
+.phase { font: inherit; font-size: 12px; padding: 4px 11px; cursor: pointer; border: 0; background: none; color: #fff4de; transition: background-color .15s, color .15s; }
+
+/* Panneau de riposte : commun. */
+.panneau { position: absolute; left: 950px; top: 160px; width: 310px; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; color: var(--encre); }
+.p-tete { display: flex; align-items: center; gap: 10px; }
+.p-dispo { font-size: 11px; color: var(--encre-douce); margin-left: auto; }
+.p-ctx { font-size: 11.5px; }
+.option { font: inherit; text-align: left; display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; color: var(--encre);
+  transition: background-color .15s, border-color .15s, transform .14s cubic-bezier(.2,.8,.2,1); }
+.option .cout { margin-left: auto; font-size: 11px; color: #a3241c; }
+.option small { display: block; font-size: 10px; color: var(--encre-douce); }
+.option:disabled { cursor: default; opacity: .45; }
+.option:focus-visible { outline: 2px solid #a3241c; outline-offset: 2px; }
+.journal { position: absolute; left: 1030px; top: 470px; width: 236px; box-sizing: border-box; padding: 6px 9px; font-size: 10px; line-height: 1.3; }
+.journal .t { font-size: 11px; margin-bottom: 3px; display: flex; justify-content: space-between; }
+.journal .r { color: #e2471c; } .journal .b { color: #4fa3e8; }
+
+/* =================== A. Sceau et encre =================== */
+.dir-a .barre { background: var(--nuit); box-shadow: 0 1px 0 rgba(255,244,222,.1); }
+.dir-a .principal { border-radius: 3px; color: #fff4de; text-shadow: 0 1px 0 rgba(80,10,5,.5);
+  background: radial-gradient(circle at 16% 28%, rgba(255,255,255,.12), transparent 38%), radial-gradient(circle at 82% 78%, rgba(60,0,0,.28), transparent 46%), var(--vermillon);
+  box-shadow: inset 0 0 0 3px var(--vermillon), inset 0 0 0 4.5px rgba(255,236,210,.82), 0 2px 5px rgba(30,8,4,.45); }
+.dir-a .principal:is(:hover,.f-hover):not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+.dir-a .principal:is(:active,.f-active):not(:disabled) { filter: brightness(.94); transform: translateY(1px) scale(.98);
+  box-shadow: inset 0 0 0 3px var(--vermillon), inset 0 0 0 4.5px rgba(255,236,210,.82), inset 0 2px 7px rgba(40,5,0,.55); }
+.dir-a .principal:disabled { filter: grayscale(.75) brightness(.8); opacity: .55; }
+.dir-a :is(.second,.petit) { border-radius: 3px; color: #fff4de; background-color: rgba(20,14,22,.72); border: 1.5px solid rgba(255,244,222,.5);
+  box-shadow: inset 0 0 0 2px rgba(20,14,22,.72), inset 0 0 0 3px rgba(255,244,222,.14); }
+.dir-a :is(.second,.petit):is(:hover,.f-hover):not(:disabled) { border-color: #e0533a; background-color: rgba(70,24,26,.85); }
+.dir-a :is(.second,.petit):is(:active,.f-active):not(:disabled) { background-color: rgba(10,6,10,.92); transform: translateY(1px); }
+.dir-a :is(.second,.petit):disabled { opacity: .38; }
+.dir-a .papier-btn { border-radius: 3px; color: var(--encre); background-color: transparent; border: 1.5px solid rgba(43,27,18,.78);
+  box-shadow: inset 0 0 0 2px #f6ecd0, inset 0 0 0 3px rgba(107,90,58,.5); }
+.dir-a .papier-btn:is(:hover,.f-hover):not(:disabled) { background-color: rgba(43,27,18,.08); border-color: var(--encre); }
+.dir-a .papier-btn:is(:active,.f-active):not(:disabled) { background-color: rgba(43,27,18,.16); transform: translateY(1px); }
+.dir-a .papier-btn:disabled { opacity: .4; }
+.dir-a .phase { border-radius: 2px; }
+.dir-a .phase:hover:not(.on) { background: rgba(255,244,222,.1); }
+.dir-a .phase.on { background: var(--vermillon); box-shadow: inset 0 0 0 2px var(--vermillon), inset 0 0 0 3px rgba(255,236,210,.7); }
+.dir-a .panneau { padding: 12px 14px 12px 14px; border-radius: 2px; background: var(--papier);
+  box-shadow: inset 0 0 0 4px #f8efd5, inset 0 0 0 5.5px rgba(107,90,58,.7), 0 10px 22px rgba(10,5,15,.55); }
+.dir-a .sceau { font-size: 21px; line-height: 1; color: #fff4de; padding: 6px 10px 5px; border-radius: 2px; transform: rotate(-2.5deg);
+  background: radial-gradient(circle at 20% 30%, rgba(255,255,255,.12), transparent 40%), var(--vermillon);
+  box-shadow: inset 0 0 0 2.5px var(--vermillon), inset 0 0 0 4px rgba(255,236,210,.8), 0 1px 2px rgba(60,10,5,.35); }
+.dir-a .option { border-radius: 2px; background: rgba(255,255,255,.32); border: 1px solid rgba(107,90,58,.5); }
+.dir-a .option:hover:not(:disabled) { background: rgba(255,255,255,.62); border-color: var(--encre); }
+.dir-a .option:active:not(:disabled) { transform: translateY(1px); }
+.dir-a .journal { border-radius: 2px; background: rgba(20,14,22,.84); border: 1px solid rgba(255,244,222,.28); box-shadow: inset 0 0 0 2px rgba(20,14,22,.84), inset 0 0 0 3px rgba(255,244,222,.08); }
+.dir-a .journal .t { color: #fff4c4; }
+
+/* =================== B. Bois laqué =================== */
+.dir-b .barre { background: linear-gradient(180deg,#3a2414,#24150c); box-shadow: inset 0 -1px 0 rgba(255,220,170,.12), 0 2px 6px rgba(10,5,2,.45); }
+.dir-b .principal { border-radius: 5px; color: #fff1d6; border: 1px solid #4a0f0a; text-shadow: 0 -1px 0 rgba(60,8,4,.7);
+  background: linear-gradient(180deg, rgba(255,255,255,.24) 0%, rgba(255,255,255,.05) 46%, rgba(0,0,0,0) 54%, rgba(0,0,0,.2) 100%), #a3241c;
+  box-shadow: inset 0 0 0 1.5px var(--or), inset 0 0 0 2.5px rgba(74,15,10,.6), 0 3px 6px rgba(20,6,4,.5); }
+.dir-b .principal:is(:hover,.f-hover):not(:disabled) { filter: brightness(1.1); box-shadow: inset 0 0 0 1.5px #f6dc84, inset 0 0 0 2.5px rgba(74,15,10,.6), 0 4px 9px rgba(20,6,4,.5); transform: translateY(-1px); }
+.dir-b .principal:is(:active,.f-active):not(:disabled) { transform: translateY(1px);
+  background: linear-gradient(180deg, rgba(0,0,0,.22) 0%, rgba(0,0,0,0) 40%, rgba(255,255,255,.06) 100%), #96201a;
+  box-shadow: inset 0 0 0 1.5px #b8902e, inset 0 2px 5px rgba(30,4,2,.6), 0 1px 2px rgba(20,6,4,.5); }
+.dir-b .principal:disabled { filter: grayscale(.8) brightness(.75); opacity: .6; }
+.dir-b :is(.second,.petit) { border-radius: 4px; color: #f4e7c4; border: 1px solid #24150c; text-shadow: 0 -1px 0 rgba(0,0,0,.6);
+  background: linear-gradient(92deg, rgba(0,0,0,0) 0 30%, rgba(0,0,0,.07) 31% 33%, rgba(0,0,0,0) 34% 70%, rgba(255,220,170,.05) 71% 72%, rgba(0,0,0,0) 73%), linear-gradient(180deg,#7a5030,#573722);
+  box-shadow: inset 0 1px 0 rgba(255,220,170,.28), inset 0 -2px 0 rgba(0,0,0,.25), 0 2px 4px rgba(10,5,2,.5); }
+.dir-b :is(.second,.petit):is(:hover,.f-hover):not(:disabled) { filter: brightness(1.15); color: #fff4de; }
+.dir-b :is(.second,.petit):is(:active,.f-active):not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0,0,0,.45), 0 1px 1px rgba(10,5,2,.5); }
+.dir-b :is(.second,.petit):disabled { filter: grayscale(.6); opacity: .45; }
+.dir-b .papier-btn { border-radius: 4px; color: var(--encre); border: 1px solid #8a6a3a; text-shadow: 0 1px 0 rgba(255,240,210,.6);
+  background: linear-gradient(180deg,#efd8a8,#d8b376); box-shadow: inset 0 1px 0 rgba(255,250,235,.65), inset 0 -1.5px 0 rgba(120,80,30,.25), 0 1px 2px rgba(60,40,10,.35); }
+.dir-b .papier-btn:is(:hover,.f-hover):not(:disabled) { filter: brightness(1.05); border-color: #6b4a22; }
+.dir-b .papier-btn:is(:active,.f-active):not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 3px rgba(120,80,30,.4); }
+.dir-b .papier-btn:disabled { opacity: .45; }
+.dir-b .phase { border-radius: 4px; color: #f4e7c4; }
+.dir-b .phase:hover:not(.on) { background: rgba(255,220,170,.1); }
+.dir-b .phase.on { color: #fff1d6; background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(0,0,0,.15)), #a3241c; box-shadow: inset 0 0 0 1px var(--or); }
+.dir-b .panneau { padding: 12px 14px; border-radius: 6px; border: 7px solid transparent;
+  background: var(--papier) padding-box, linear-gradient(180deg,#7a5030,#4a2e1a) border-box;
+  box-shadow: inset 0 0 0 1px rgba(107,90,58,.6), 0 10px 22px rgba(10,5,15,.55); }
+.dir-b .sceau { font-size: 20px; line-height: 1; color: #fff1d6; padding: 6px 12px 5px; border-radius: 4px; text-shadow: 0 -1px 0 rgba(60,8,4,.7);
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(0,0,0,.18)), #a3241c; box-shadow: inset 0 0 0 1.5px var(--or), 0 2px 4px rgba(20,6,4,.4); }
+.dir-b .option { border-radius: 4px; background: rgba(255,255,255,.3); border: 1px solid rgba(138,106,58,.6); }
+.dir-b .option:hover:not(:disabled) { background: linear-gradient(180deg,#f5e2b8,#e7c98e); border-color: #6b4a22; }
+.dir-b .option:active:not(:disabled) { transform: translateY(1px); }
+.dir-b .journal { border-radius: 5px; background: linear-gradient(180deg,rgba(58,36,20,.94),rgba(36,21,12,.94)); border: 1px solid #1a0e06; box-shadow: inset 0 1px 0 rgba(255,220,170,.15); }
+.dir-b .journal .t { color: #f4e7c4; }
+
+/* =================== C. Rouleau et ofuda =================== */
+.dir-c .barre { background: var(--nuit); box-shadow: 0 1px 0 rgba(216,178,74,.3); }
+.dir-c .principal { margin: 0 9px; border-radius: 1px; color: #fff4de; text-shadow: 0 1px 0 rgba(80,10,5,.5);
+  background: linear-gradient(180deg, #c8361f, #a3241c); box-shadow: inset 0 1px 0 rgba(255,220,190,.3), inset 0 -2px 0 rgba(60,8,4,.25), 0 3px 6px rgba(20,6,4,.45); }
+.dir-c .principal::before, .dir-c .principal::after { content: ''; position: absolute; top: -5px; bottom: -5px; width: 9px; box-sizing: border-box; border-radius: 4px;
+  background: var(--rouleau); border-top: 4px solid #8d2434; border-bottom: 4px solid #8d2434; box-shadow: 0 1px 3px rgba(20,6,4,.5);
+  transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.dir-c .principal::before { left: -7px; } .dir-c .principal::after { right: -7px; }
+.dir-c .principal:is(:hover,.f-hover):not(:disabled) { filter: brightness(1.08); }
+.dir-c .principal:is(:hover,.f-hover):not(:disabled)::before { transform: translateX(-3px); }
+.dir-c .principal:is(:hover,.f-hover):not(:disabled)::after { transform: translateX(3px); }
+.dir-c .principal:is(:active,.f-active):not(:disabled) { transform: translateY(1px); filter: brightness(.94); box-shadow: inset 0 2px 5px rgba(40,5,0,.5), 0 1px 2px rgba(20,6,4,.45); }
+.dir-c .principal:disabled { filter: grayscale(.8) brightness(.8); opacity: .55; }
+.dir-c :is(.second,.petit) { border-radius: 1px; color: var(--encre); background: linear-gradient(180deg,#fbf4de,#ead9ad);
+  box-shadow: inset 0 0 0 2px #f8efd5, inset 0 0 0 3px rgba(107,90,58,.75), 0 2px 4px rgba(10,5,15,.45); }
+.dir-c :is(.second,.petit):is(:hover,.f-hover):not(:disabled) { transform: translateY(-1px) rotate(-.8deg); box-shadow: inset 0 0 0 2px #f8efd5, inset 0 0 0 3px #a3241c, 0 4px 7px rgba(10,5,15,.5); }
+.dir-c :is(.second,.petit):is(:active,.f-active):not(:disabled) { transform: translateY(1px); filter: brightness(.94); }
+.dir-c :is(.second,.petit):disabled { opacity: .4; filter: sepia(.4); }
+.dir-c .papier-btn { border-radius: 1px; color: #a3241c; background-color: transparent; border: 1.5px solid #a3241c; box-shadow: inset 0 0 0 2px #f6ecd0, inset 0 0 0 3px rgba(163,36,28,.4); }
+.dir-c .papier-btn:is(:hover,.f-hover):not(:disabled) { background-color: rgba(163,36,28,.08); }
+.dir-c .papier-btn:is(:active,.f-active):not(:disabled) { background-color: rgba(163,36,28,.16); transform: translateY(1px); }
+.dir-c .papier-btn:disabled { opacity: .4; }
+.dir-c .phase { border-radius: 1px; }
+.dir-c .phase:hover:not(.on) { background: rgba(255,244,222,.1); }
+.dir-c .phase.on { color: var(--encre); background: linear-gradient(180deg,#fbf4de,#ead9ad); box-shadow: inset 0 0 0 1.5px #f8efd5, inset 0 0 0 2.5px #a3241c; }
+.dir-c .panneau { padding: 12px 14px 12px 30px; border-radius: 2px 6px 6px 2px; background: var(--papier);
+  box-shadow: inset 0 0 0 5px #f8efd5, inset 0 0 0 7px rgba(107,90,58,.75), 0 10px 22px rgba(10,5,15,.55); }
+.dir-c .panneau::before { content: ''; position: absolute; left: -6px; top: -7px; bottom: -7px; width: 24px; border-radius: 7px; background: var(--rouleau); box-shadow: 2px 0 4px rgba(60,40,10,.45);
+  border-top: 9px solid #8d2434; border-bottom: 9px solid #8d2434; box-sizing: border-box; }
+.dir-c .sceau { font-size: 24px; line-height: 1.05; color: #a3241c; padding-bottom: 5px;
+  background: linear-gradient(90deg, #a3241c, rgba(163,36,28,.7) 70%, transparent) left bottom / 100% 3px no-repeat; }
+.dir-c .option { border-radius: 1px; background: rgba(255,255,255,.3); border: 0; box-shadow: inset 0 0 0 1px rgba(107,90,58,.55); }
+.dir-c .option:hover:not(:disabled) { background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1.5px #a3241c; }
+.dir-c .option:active:not(:disabled) { transform: translateY(1px); }
+.dir-c .journal { border-radius: 2px; background: rgba(20,14,22,.84); border-top: 2px solid rgba(216,178,74,.55); border-bottom: 2px solid rgba(216,178,74,.55); }
+.dir-c .journal .t { color: #fff4c4; }
+
+/* ---------- Planche des états ---------- */
+.planche { display: grid; grid-template-columns: 170px repeat(4, 1fr); gap: 0; border-radius: 4px; overflow: hidden; }
+.planche > div { padding: 16px 12px; display: flex; align-items: center; justify-content: center; min-height: 40px; }
+.planche .entete { font-size: 12px; color: #fff4c4; padding: 8px 12px; background: #140e16; }
+.planche .nom { justify-content: flex-start; font-size: 12px; color: #e9dcc4; }
+.planche .sombre { background: linear-gradient(180deg,#3a2c52,#5a4670); }
+.planche .clair { background: var(--papier); color: var(--encre); }
+.planche .clair.nom { color: var(--encre); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body class="dir-a">
+<div class="page">
+  <h1>Boutons et panneaux : trois directions</h1>
+  <p class="note">Même table, mêmes textes ; seuls les boutons, les pastilles de phase, le panneau de riposte, la barre du haut et le journal changent.
+    Survole et appuie sur les vrais boutons. Les cartes sont des rectangles neutres : seul l'habillage compte ici.</p>
+
+  <div class="onglets" role="radiogroup" aria-label="Direction">
+    <label><input type="radio" name="dir" value="a" checked><span>A · Sceau et encre</span></label>
+    <label><input type="radio" name="dir" value="b"><span>B · Bois laqué</span></label>
+    <label><input type="radio" name="dir" value="c"><span>C · Rouleau et ofuda</span></label>
+  </div>
+  <div class="resume" id="resume"></div>
+
+  <div class="ecran">
+    <!-- Terrain factice -->
+    <div class="chakra" style="left:440px;top:50px"></div><div class="chakra" style="left:490px;top:50px"></div><div class="chakra" style="left:540px;top:50px"></div><div class="chakra" style="left:590px;top:50px"></div><div class="chakra" style="left:640px;top:50px"></div>
+    <div class="case" style="left:420px;top:120px"></div><div class="case" style="left:504px;top:120px"></div><div class="case" style="left:588px;top:120px"></div><div class="case" style="left:672px;top:120px"></div>
+    <div class="case" style="left:420px;top:240px"></div><div class="case" style="left:504px;top:240px"></div><div class="case" style="left:588px;top:240px"></div><div class="case" style="left:672px;top:240px"></div>
+    <div class="case" style="left:420px;top:378px"></div><div class="case" style="left:504px;top:378px"></div><div class="case" style="left:588px;top:378px"></div><div class="case" style="left:672px;top:378px"></div>
+    <div class="case" style="left:420px;top:498px"></div><div class="case" style="left:504px;top:498px"></div><div class="case" style="left:588px;top:498px"></div><div class="case" style="left:672px;top:498px"></div>
+    <div class="chakra" style="left:440px;top:620px"></div><div class="chakra" style="left:490px;top:620px"></div><div class="chakra" style="left:540px;top:620px"></div><div class="chakra" style="left:590px;top:620px"></div><div class="chakra" style="left:640px;top:620px"></div>
+
+    <div class="barre">
+      <div class="tour">Tour 3 · Toi <small>· Règles auto</small></div>
+      <div class="phases">
+        <button class="phase">Refresh</button><button class="phase">Pioche</button><button class="phase on">Principale</button><button class="phase">Fin</button>
+      </div>
+      <div class="actions-haut">
+        <button class="btn second">Annuler</button>
+        <button class="btn principal" style="height:28px;font-size:12px;padding:0 14px">Fin du tour</button>
+      </div>
+    </div>
+
+    <div class="pile-btns" style="left:16px;top:58px"><button class="btn petit">Piocher</button><button class="btn petit">Mélanger</button></div>
+    <div class="pile-btns" style="left:16px;top:630px;flex-direction:row"><button class="btn petit">Piocher</button><button class="btn petit" disabled>Mélanger</button></div>
+
+    <!-- Parchemin : mulligan -->
+    <div class="parchemin" style="left:60px;top:200px;width:330px">
+      <div class="rouleau"></div>
+      <div class="papier" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+        <div class="titre-rouge">Mulligan ?</div>
+        <div class="texte">Tu commences. Adversaire : garder cette main ou en piocher une nouvelle (une fois) ?</div>
+        <div style="display:flex;gap:6px"><div class="mini-carte"></div><div class="mini-carte"></div><div class="mini-carte"></div><div class="mini-carte"></div></div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <button class="btn principal" style="flex:1">Garder</button>
+          <button class="btn papier-btn" style="flex:1;height:34px">Nouvelle main</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panneau de riposte -->
+    <div class="panneau">
+      <div class="p-tete"><span class="sceau">Riposte !</span><span class="p-dispo">Chakra dispo : 3</span></div>
+      <div class="p-ctx">Sasuke attaque ton Leader · DMG 2</div>
+      <button class="option"><span>Substitution<small>depuis tes Soutiens</small></span><span class="cout">2 気</span></button>
+      <button class="option"><span>Mur de terre<small>depuis ta main</small></span><span class="cout">1 気</span></button>
+      <button class="option" disabled><span>Tempête de feu<small>4 Chakra nécessaires</small></span><span class="cout">4 気</span></button>
+      <button class="btn papier-btn" style="margin-top:4px">Passer · Espace</button>
+    </div>
+
+    <div class="journal">
+      <div class="t"><span>Journal</span><span>▾</span></div>
+      <div><span class="r">Naruto · </span>pioche 1 carte</div>
+      <div><span class="r">Naruto · </span>fait apparaître Kakashi</div>
+      <div><span class="b">Sasuke · </span>attaque le Leader avec Suigetsu</div>
+      <div style="color:#f7a21b">⚠ Pas assez de Chakra pour Tempête de feu</div>
+    </div>
+  </div>
+
+  <h2>Planche des états</h2>
+  <p class="note">Repos, survol, appui, désactivé, sur la table sombre puis sur le papier.</p>
+  <div class="planche">
+    <div class="entete"></div><div class="entete">Repos</div><div class="entete">Survol</div><div class="entete">Appui</div><div class="entete">Désactivé</div>
+    <div class="sombre nom">Principal</div>
+    <div class="sombre"><button class="btn principal">Fin du tour</button></div>
+    <div class="sombre"><button class="btn principal f-hover">Fin du tour</button></div>
+    <div class="sombre"><button class="btn principal f-active">Fin du tour</button></div>
+    <div class="sombre"><button class="btn principal" disabled>Fin du tour</button></div>
+    <div class="sombre nom">Secondaire</div>
+    <div class="sombre"><button class="btn second">Annuler</button></div>
+    <div class="sombre"><button class="btn second f-hover">Annuler</button></div>
+    <div class="sombre"><button class="btn second f-active">Annuler</button></div>
+    <div class="sombre"><button class="btn second" disabled>Annuler</button></div>
+    <div class="sombre nom">Petit (table)</div>
+    <div class="sombre"><button class="btn petit">Piocher</button></div>
+    <div class="sombre"><button class="btn petit f-hover">Piocher</button></div>
+    <div class="sombre"><button class="btn petit f-active">Piocher</button></div>
+    <div class="sombre"><button class="btn petit" disabled>Piocher</button></div>
+    <div class="clair nom">Principal sur papier</div>
+    <div class="clair"><button class="btn principal">Lancer les dés</button></div>
+    <div class="clair"><button class="btn principal f-hover">Lancer les dés</button></div>
+    <div class="clair"><button class="btn principal f-active">Lancer les dés</button></div>
+    <div class="clair"><button class="btn principal" disabled>Lancer les dés</button></div>
+    <div class="clair nom">Sur papier</div>
+    <div class="clair"><button class="btn papier-btn">Retour</button></div>
+    <div class="clair"><button class="btn papier-btn f-hover">Retour</button></div>
+    <div class="clair"><button class="btn papier-btn f-active">Retour</button></div>
+    <div class="clair"><button class="btn papier-btn" disabled>Retour</button></div>
+  </div>
+</div>
+<script>
+  const resumes = {
+    a: "A · Sceau et encre : le bouton principal est un sceau hanko vermillon à double filet crème, qui s'enfonce comme un tampon. Les secondaires sont des plaques d'encre à filet fin ; sur papier, un cadre à l'encre doublé du filet olive du parchemin. Angles presque vifs partout. Le panneau de riposte devient un papier tamponné « Riposte ! ».",
+    b: "B · Bois laqué : boutons en laque rouge cerclée d'or (le doré du rouleau), secondaires en planchettes de bois sombre, boutons sur papier en bois clair. Barre du haut et journal en bois. Plus chaleureux et plus en relief, mais plus chargé.",
+    c: "C · Rouleau et ofuda : le bouton principal est une bande vermillon tenue par deux petits rouleaux dorés à embouts rouges, qui s'écartent au survol. Les secondaires sont des talismans de papier crème à filet olive ; sur papier, un cadre vermillon. Le panneau de riposte devient un vrai parchemin roulé.",
+  };
+  const maj = (v) => { document.body.className = 'dir-' + v; document.getElementById('resume').textContent = resumes[v]; };
+  document.querySelectorAll('input[name=dir]').forEach((i) => i.addEventListener('change', () => maj(i.value)));
+  maj('a');
+</script>
+</body>
+</html>
