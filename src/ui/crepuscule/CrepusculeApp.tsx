@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import { Dojo } from '../../ai/Dojo';
+import { Tutoriel } from '../../tutorial/Tutoriel';
 import { Duel, duelEnCours } from '../../net/Duel';
 import { EcranCompte } from '../../net/EcranCompte';
 import { roomFromUrl } from '../../net/room';
@@ -12,7 +13,7 @@ import { Accueil, Bientot, MODES, type Mode } from './Accueil';
 import { ChoixLibre } from './ChoixDeck';
 import { nouvellePartie, Table } from './Table';
 
-type Ecran = { type: 'accueil' } | { type: 'bientot'; mode: Mode } | { type: 'table' } | { type: 'duel'; classee?: boolean } | { type: 'profil' } | { type: 'dojo' } | { type: 'choixLibre' };
+type Ecran = { type: 'accueil' } | { type: 'bientot'; mode: Mode } | { type: 'table' } | { type: 'duel'; classee?: boolean } | { type: 'profil' } | { type: 'dojo' } | { type: 'choixLibre' } | { type: 'tutoriel' };
 
 export function CrepusculeApp() {
   // Les images des cartes en ligne arrivent après le premier affichage : tout est redessiné.
@@ -38,6 +39,9 @@ export function CrepusculeApp() {
     } else if (mode.id === 'dojo') {
       // Partie contre l'IA (chantier E, src/ai/Dojo.tsx).
       setEcran({ type: 'dojo' });
+    } else if (mode.id === 'lecon') {
+      // Tutoriel animé (chantier F, src/tutorial/Tutoriel.tsx).
+      setEcran({ type: 'tutoriel' });
     } else {
       setEcran({ type: 'bientot', mode });
     }
@@ -60,6 +64,7 @@ export function CrepusculeApp() {
   if (ecran.type === 'duel') return <Duel accueil={accueil} classee={ecran.classee} />;
   if (ecran.type === 'profil') return <EcranCompte retour={accueil} />;
   if (ecran.type === 'dojo') return <Dojo accueil={accueil} />;
+  if (ecran.type === 'tutoriel') return <Tutoriel accueil={accueil} dojo={() => setEcran({ type: 'dojo' })} />;
   if (ecran.type === 'bientot') return <Bientot mode={ecran.mode} retour={accueil} />;
   return <Accueil index={index} setIndex={setIndex} choisir={choisir} />;
 }
