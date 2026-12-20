@@ -112,7 +112,7 @@ la liste et le journal dit « à appliquer à la main ». Test : aucune carte de
 | [Your Turn] | N-007 | Condition « pendant ton tour » (Minato : [Rush] à 10 POW ou plus) | O |
 | [Recovery] | N-001, N-012 | Action `recovery` (règle, section 6) ; bloquée par Koto Amatsukami | O |
 | [SUPPORT] + moment | 15 Personnages | Action `activateSupport` (section 6) ; moments yourMain / opponentAttack / supportActivated / quick | O / C |
-| [Summon Requirements] | N-003, N-005, N-014, N-022 | Action `summonEx` : « Place … in your trash » analysé (nombre, {type}, « N or more power ») | O ; N-003 incertain (voir la note de la carte) |
+| [Summon Requirements] | N-003, N-005, N-014, N-022 | Action `summonEx` : « Place … in your trash » analysé (nombre, {type}, « N or more power ») | O ; N-003 : 2 Personnages de 10+ POW (choix de l'utilisateur) |
 | Cannot be summoned normally | EX | `normalSummon` refusé | O |
 | [Nom], {Type} | conditions | Nom exact ou type dans `traits` | O |
 
@@ -143,8 +143,8 @@ la liste et le journal dit « à appliquer à la main ». Test : aucune carte de
 (sections tour, Chakra et Soutiens, combat, EX, glossaire, 22 cartes, zones d'ombre, règles de The Lookout). Tout concorde,
 après trois corrections : dégâts effacés en **fin de tour** (Démo) et non au Refresh (sans effet sur le jeu actuel) ;
 [Recovery] pendant son tour devenue un réglage (`recoveryOwnTurnOnly`) ; carte révélée sans place laissée sur le deck.
-**Désaccord de données restant** : la condition de N-003 (Naruto EX) est « 1 Personnage + 1 Personnage de 10+ POW » dans
-`data/cards.json`, « 2 Personnages de 10+ POW » dans le dossier (exburst.dev) ; le moteur suit `data/cards.json` (chantier C).
+**N-003 (Naruto EX)** : condition tranchée par l'utilisateur le 20/12 : « 2 Personnages de 10+ POW » (dossier, exburst.dev),
+texte corrigé dans `data/cards.json`.
 
 **Choix faits par le moteur là où rien n'est écrit** (à corriger avec le livret)
 

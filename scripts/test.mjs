@@ -528,6 +528,8 @@ it('EX : [Summon Requirements], [Rush], [On Summon] Naruto depuis la défausse, 
   assert.ok(refused(s, apply(s, { type: 'normalSummon', player: 'p1', uid: ex })));
   assert.ok(refused(s, apply(s, { type: 'summonEx', player: 'p1', uid: ex, sacrifices: [choji, shika] })), 'aucun à 10 POW');
   s = apply(s, { type: 'setPowerModifier', uid: choji, value: 3 });
+  assert.ok(refused(s, apply(s, { type: 'summonEx', player: 'p1', uid: ex, sacrifices: [choji, shika] })), 'il en faut 2 à 10 POW');
+  s = apply(s, { type: 'setPowerModifier', uid: shika, value: 4 });
   s = apply(s, { type: 'summonEx', player: 'p1', uid: ex, sacrifices: [choji, shika] });
   assert.deepEqual(zones(s, 'p1').characters, [ex]);
   assert.ok(s.pending[0].min === 0 && s.pending[0].candidates.length > 0);

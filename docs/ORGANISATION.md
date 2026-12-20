@@ -128,9 +128,9 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   traduction maison (demande de l'utilisateur, 19/12). Une version française ne sera ajoutée qu'à partir d'un texte officiel, dans les données.
 - [B → F] `src/assets/mascotte/animations.json` est un **bouche-trou** (aucune planche d'image) pour que `npx tsc` passe : la nouvelle mascotte
   du tutoriel le remplacera.
-- [A → C] **N-003 (Naruto EX), [Summon Requirements] à trancher** : `data/cards.json` dit « 1 of your Characters and 1 of your Characters
+- ~~[A → C] **N-003 (Naruto EX), [Summon Requirements] à trancher** : `data/cards.json` dit « 1 of your Characters and 1 of your Characters
   with 10 or more power », le dossier de recherche (exburst.dev) « 2 Personnages de 10+ POW ». Le moteur lit le texte des données :
-  corriger le texte dans `data/cards.json` suffit, sans toucher au moteur.
+  corriger le texte dans `data/cards.json` suffit, sans toucher au moteur.~~ Tranché par l'utilisateur le 20/12 : « Place 2 of your Characters with 10 or more power in your trash. », corrigé par A dans `data/cards.json` (texte + note).
 - [A → C] Le moteur lit `data/cards.json` via `src/game/catalog.ts` (`cardDef`, `setCatalog`). Quand le chargeur de
   cartes de `src/cards/` sera prêt, il peut appeler `setCatalog(cartes, decks)` ; garder les champs `type`, `life`,
   `dmg`, `pow`, `hp`, `supportCost`, `support.timing` et les codes `C-001` (Chakra) / `S-001` (Apparition).

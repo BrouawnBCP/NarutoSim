@@ -68,13 +68,13 @@
         "Team 7"
       ],
       "deck": "demo-naruto",
-      "summonRequirements": "Place 1 of your Characters and 1 of your Characters with 10 or more power in your trash.",
+      "summonRequirements": "Place 2 of your Characters with 10 or more power in your trash.",
       "text": [
         "Cannot be summoned normally.",
         "[Rush]",
         "[On Summon] Summon up to 1 [Naruto Uzumaki] from your deck or trash with its effects negated."
       ],
-      "notes": "Condition : exburst parle de 2 Personnages de 10+ POW, les autres sources d'1 Personnage + 1 de 10+ POW."
+      "notes": "Condition : 2 Personnages de 10+ POW (exburst.dev, choix de l'utilisateur le 20/12/2026) ; d'autres sources disent 1 Personnage + 1 de 10+ POW."
     },
     {
       "id": "N-004",
