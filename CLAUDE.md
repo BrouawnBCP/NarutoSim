@@ -16,13 +16,13 @@ il demande « commit » quand il valide.
 3. Données des cartes : `data/cards.json` (24 cartes des decks de démo + 2 decks de 30).
 4. À la fin d'une session, mettre à jour l'état de son chantier dans `docs/ORGANISATION.md`.
 
-## État du code (19 décembre 2026)
+## État du code (20 décembre 2026)
 
-`src/` est encore **une copie d'OPSimu** (One Piece) : rien n'a été converti. Chaque chantier convertit
-ses fichiers. Tout ce qui parle de DON!!, Vie en cartes, Bloqueur, Contre, Trigger, Stage, optcgapi,
-Egman/méta, Luffy/Filou est du One Piece à retirer ou à remplacer. Les images One Piece (fonds,
-mascotte, sleeves, `public/icons`) n'ont pas été copiées : les imports qui les visent sont cassés tant
-que le chantier Design ne les a pas remplacés.
+Le code One Piece d'OPSimu a été **supprimé** (ancien `App.tsx`, `src/legacy-op/`, `src/ai/`, `src/tutorial/`,
+`src/cards/`, anciens écrans `src/ui/*.tsx`, anciennes feuilles de style, fichiers réseau Supabase) : le site
+n'est plus que l'interface Crépuscule (`src/ui/crepuscule/`, `src/crepuscule.css`), le moteur Naruto
+(`src/game/`, `src/rules/`) et le Duel en ligne (`src/net/`). Pour retrouver un ancien fichier : l'historique git
+ou le dossier OPSimu. Reste d'OPSimu non converti : `src/i18n/en.json` (textes One Piece), `supabase/`.
 
 ## Stack et commandes (héritées d'OPSimu)
 

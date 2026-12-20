@@ -9,9 +9,6 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "reports": "node scripts/reports.mjs",
-    "coverage": "node scripts/coverage.mjs",
-    "meta": "node scripts/meta.mjs",
     "test": "node scripts/test.mjs",
     "cartes:index": "node scripts/cartes-index.mjs",
     "i18n": "node scripts/i18n.mjs"

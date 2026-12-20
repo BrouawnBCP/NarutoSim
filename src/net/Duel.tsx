@@ -72,6 +72,9 @@ function lireSauvegarde(): Sauvegarde | null {
 /** Un Duel est à reprendre dans cet onglet (après un F5) : l'application ouvre directement le Duel. */
 export const duelEnCours = (): boolean => lireSauvegarde() !== null;
 
+/** Abandonne le Duel gardé dans cet onglet (écran d'erreur : s'il est la cause du plantage). */
+export const oublierDuel = (): void => ecrireSauvegarde(null);
+
 function ecrireSauvegarde(s: Sauvegarde | null) {
   try {
     if (s) sessionStorage.setItem(CLE, JSON.stringify(s));

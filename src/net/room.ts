@@ -11,9 +11,7 @@
 // jeton : l'hôte n'accepte que lui à la place de l'ancienne connexion.
 
 import Peer, { type DataConnection } from 'peerjs';
-import type { ActionEnvelope } from '../legacy-op/game/actions';
-import type { GameState, PlayerId } from '../legacy-op/game/types';
-import type { ReplayData, ReplaySummary } from '../legacy-op/game/replay';
+import type { PlayerId } from '../game/types';
 
 /** Préfixe des salles sur le serveur PeerJS public (distinct d'OPSimu : pas de collision de codes). */
 const ID_PREFIX = 'narutosimu-';
@@ -21,15 +19,14 @@ const ID_PREFIX = 'narutosimu-';
 const BEAT_MS = 3000;
 const SILENCE_MS = 12000;
 
-export type RoomMessage =
-  | { kind: 'action'; envelope: ActionEnvelope }
-  | { kind: 'state'; state: GameState }
-  /** Fin de partie : l'hôte envoie le replay à l'invité, qui le garde dans son compte. */
-  | { kind: 'replay'; id: string; summary: ReplaySummary; data: ReplayData }
-  /** Départ volontaire (bouton « Quitter ») : inutile d'attendre le retour de ce joueur. */
-  | { kind: 'leave' };
+/**
+ * Forme commune des messages : un objet avec un `kind`. La salle réserve `beat` (signal de vie) et
+ * `leave` (départ volontaire, inutile d'attendre le retour de ce joueur) ; le reste est propre au
+ * mode de jeu (voir `DuelMessage` dans Duel.tsx).
+ */
+export type RoomMessage = { kind: string };
 
-/** `M` : messages échangés (par défaut ceux de l'ancien moteur One Piece, encore compilé). */
+/** `M` : messages échangés par le mode de jeu. */
 export interface RoomHandlers<M = RoomMessage> {
   onOpen: (roomCode: string, me: PlayerId) => void;
   onPeerConnected: () => void;

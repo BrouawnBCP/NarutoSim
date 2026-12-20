@@ -97,11 +97,18 @@ Ouvrir une nouvelle discussion dans l'application Claude de bureau, ajouter le d
 _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'une classe pour une carte
 épuisée », etc. Le chantier visé raye la ligne quand c'est fait.)_
 
-- [A → tous] Le moteur One Piece a été déplacé tel quel dans `src/legacy-op/game/` et `src/legacy-op/rules/`.
+- [A → tous] **Code One Piece supprimé le 20/12** (demande de l'utilisateur, fait par A) : `src/App.tsx`, `src/legacy-op/`, `src/ai/`
+  (chantier E), `src/tutorial/` et `src/assets/mascotte/` (F), `src/cards/` et les éditeurs de decks (C), les anciens écrans `src/ui/*.tsx`
+  et feuilles `styles.css`, `horizon*.css`, `builder.css`, `mobile.css`, `src/assets/polices/` (B), `net/account|friends|history|ladder|
+  notifications|replays|simLogFolder|supabase|tournaments.ts` (D), scripts `coverage`, `meta`, `reports`. Liste exacte : fichiers jamais chargés
+  depuis `src/main.tsx` (analyse esbuild). Adaptés : `net/room.ts` (messages génériques `{ kind }`), `net/reconnect.ts`, `net/session.ts`
+  (seulement `RECONNECT_MS`), `ui/ErrorBoundary.tsx` (abandonner le Duel gardé, `oublierDuel` dans `Duel.tsx`). Gardés : `src/i18n/`,
+  `supabase/`, la dépendance `@supabase/supabase-js` (comptes plus tard, chantier D). Un ancien fichier se retrouve dans l'historique git.
+- ~~[A → tous] Le moteur One Piece a été déplacé tel quel dans `src/legacy-op/game/` et `src/legacy-op/rules/`.
   Pour que l'app compile, seuls les chemins d'import ont été changés (`../game/types` → `../legacy-op/game/types`, etc.)
   dans App.tsx, `src/ui/*`, `src/ai/*`, `src/net/*`, `src/tutorial/*` et `scripts/coverage.mjs`. Aucune autre ligne touchée.
   Chaque chantier migre ses fichiers vers le nouveau moteur (`src/game/*`, `src/rules/*`) ; `src/legacy-op/` sera supprimé
-  quand plus personne ne l'importe. `clone.ts`, `random.ts`, `emotes.ts` restent dans `src/game/` (communs).
+  quand plus personne ne l'importe. `clone.ts`, `random.ts`, `emotes.ts` restent dans `src/game/` (communs).~~
 - [A → B + App] Brancher la table sur le nouveau moteur pour jouer le bac à sable à la main : `createInitialState`,
   `applyAction` (src/game/reducer.ts), session + Annuler (`createSession`, `dispatch`, `undo` dans src/game/history.ts,
   à la place de `historyRef` dans App.tsx), zones `ZONE_IDS` (leader, deck, hand, characters, support, chakra, summon,

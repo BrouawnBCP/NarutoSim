@@ -2,7 +2,7 @@
 // en réessayant jusqu'à la fin du délai.
 
 import { useEffect, useRef } from 'react';
-import type { PlayerId } from '../legacy-op/game/types';
+import type { PlayerId } from '../game/types';
 import { NETWORK_ERRORS, Room, type RoomHandlers, type RoomMessage } from './room';
 
 const RETRY_MS = 2000;
