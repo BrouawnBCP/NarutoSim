@@ -86,24 +86,9 @@ export const PROFIL_BASE: Readonly<Profil> = Object.freeze({
   risqueRiposte: 1,
 });
 
-/** Profil du niveau difficile, réglé par scripts/regler-ia.mjs le 20/12/2026 (30 essais × 40 parties ;
- *  57 % de victoires contre PROFIL_BASE sur 40 parties neuves). */
-export const PROFIL_DIFFICILE: Readonly<Profil> = Object.freeze({
-  ...PROFIL_BASE,
-  vie: 30.225,
-  main: 6.878,
-  mainAdverse: 1.347,
-  soutienCache: 6.074,
-  chakra: 5.136,
-  persoPow: 0.446,
-  persoDmg: 2.198,
-  persoHp: 0.41,
-  inclineMenace: 1.27,
-  inclineSur: 0.175,
-  presqueLetal: 65.746,
-  reserveRiposte: 4.577,
-  balayage: 0.583,
-});
+/** Profil du niveau difficile, réglé par scripts/regler-ia.mjs (20/12, recherche sans triche) : gagne
+ *  65/120 contre PROFIL_BASE. Les poids réglés avant, sur l'IA qui trichait, perdaient (33/80). */
+export const PROFIL_DIFFICILE: Readonly<Profil> = Object.freeze({ ...PROFIL_BASE, vie: 17.427, mainAdverse: 2.331, inclineMenace: 0.56, reserveRiposte: 10.464 });
 
 /** Profil en vigueur pendant un appel à `choisirAction` (le calcul est synchrone). */
 let P: Readonly<Profil> = PROFIL_BASE;
