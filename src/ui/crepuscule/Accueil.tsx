@@ -27,21 +27,33 @@ export const MODES: readonly Mode[] = [
 const fichier = cardsFile as unknown as { cards: unknown[]; decks: unknown[] };
 const VERSION = `v0.1 · ${fichier.cards.length} cartes · ${fichier.decks.length} decks de démo`;
 
-/** Flèche haut (précédent) de la maquette. */
-export function FlecheHaut() {
+/** Flèche du menu : pointe crème lumineuse aux ailes évasées, petite volute au centre. */
+function Fleche({ bas }: { bas?: boolean }) {
   return (
-    <svg aria-hidden="true" width="44" height="40" viewBox="0 0 44 40" style={{ transition: 'transform .15s' }}>
-      <path d="M22 4 L40 30 L28 26 L22 36 L16 26 L4 30 Z" fill="#fff8e6" stroke="#5a3d58" strokeWidth="2" />
+    <svg
+      aria-hidden="true"
+      width="48"
+      height="56"
+      viewBox="0 0 48 56"
+      style={{ transition: 'transform .15s', filter: 'drop-shadow(0 0 5px rgba(255,236,170,.95)) drop-shadow(0 0 12px rgba(255,226,150,.55))', overflow: 'visible' }}
+    >
+      <g transform={bas ? 'translate(0 56) scale(1 -1)' : undefined}>
+      <path
+        d="M24 3 C 28 13, 36 24, 46 33 C 39 31, 33 31, 29 34 C 28 40, 30 45, 34 48 C 29 52, 21 50, 21 44 C 21 40, 21 37, 19 34 C 15 31, 9 31, 2 33 C 12 24, 20 13, 24 3 Z"
+        fill="#fff6da"
+      />
+      <path d="M25 17 C 21 20, 21 25, 25 26 C 28 27, 28 31, 24 33" fill="none" stroke="#d9c48f" strokeWidth="2.2" strokeLinecap="round" />
+      </g>
     </svg>
   );
 }
 
+export function FlecheHaut() {
+  return <Fleche />;
+}
+
 export function FlecheBas() {
-  return (
-    <svg aria-hidden="true" width="44" height="40" viewBox="0 0 44 40" style={{ transition: 'transform .15s' }}>
-      <path d="M22 36 L40 10 L28 14 L22 4 L16 14 L4 10 Z" fill="#fff8e6" stroke="#5a3d58" strokeWidth="2" />
-    </svg>
-  );
+  return <Fleche bas />;
 }
 
 /** Décor commun aux écrans d'accueil : nuages, soleil cerclé d'encre, traits d'encre. */
@@ -226,7 +238,7 @@ export function Accueil({ index, setIndex: changer, choisir: lancer }: { index: 
 
         <div style={{ position: 'absolute', right: 40, top: 28, fontSize: 18, color: '#fff', textShadow: '0 2px 6px rgba(30,15,40,.8)' }}>{VERSION}</div>
 
-        <div style={{ position: 'absolute', left: 330, top: 178, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0 }}>
+        <div style={{ position: 'absolute', left: 330, top: 128, zIndex: 3 }}>
           <button className="crep-nav" aria-label="Mode précédent" onClick={precedent}>
             <FlecheHaut />
           </button>
@@ -234,7 +246,7 @@ export function Accueil({ index, setIndex: changer, choisir: lancer }: { index: 
 
         <GrandMot big={mode.big} sub={mode.sub} onClick={() => choisir(mode)} />
 
-        <div style={{ position: 'absolute', left: 330, top: 520 }}>
+        <div style={{ position: 'absolute', left: 330, top: 530, zIndex: 3 }}>
           <button className="crep-nav" aria-label="Mode suivant" onClick={suivant}>
             <FlecheBas />
           </button>
