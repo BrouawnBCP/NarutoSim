@@ -86,9 +86,13 @@ export const PROFIL_BASE: Readonly<Profil> = Object.freeze({
   risqueRiposte: 1,
 });
 
-/** Profil du niveau difficile, réglé par scripts/regler-ia.mjs (20/12, recherche sans triche) : gagne
- *  65/120 contre PROFIL_BASE. Les poids réglés avant, sur l'IA qui trichait, perdaient (33/80). */
-export const PROFIL_DIFFICILE: Readonly<Profil> = Object.freeze({ ...PROFIL_BASE, vie: 17.427, mainAdverse: 2.331, inclineMenace: 0.56, reserveRiposte: 10.464 });
+/** Profil du niveau difficile, trouvé par la recherche de nuit (scripts/nuit-ia.mjs, 21/12, 598 essais,
+ *  sans triche) : avec RECHERCHE_DIFFICILE, gagne 122/200 contre le réglage précédent. */
+export const PROFIL_DIFFICILE: Readonly<Profil> = Object.freeze({
+  vie: 9.474, main: 1.969, mainAdverse: 1.316, soutienCache: 9.328, chakra: 4.701, risqueIncline: 0.35,
+  attaquePossible: 0.365, persoPow: 0.746, persoDmg: 4.106, persoHp: 0.306, persoEx: 4, inclineMenace: 0.503,
+  inclineSur: 0.082, letal: 646.452, presqueLetal: 65.196, reserveRiposte: 11.308, balayage: 0.6, risqueRiposte: 0.636,
+});
 
 /** Profil en vigueur pendant un appel à `choisirAction` (le calcul est synchrone). */
 let P: Readonly<Profil> = PROFIL_BASE;
@@ -534,9 +538,9 @@ export interface Recherche {
 
 export const RECHERCHE_DIFFICILE: Readonly<Recherche> = Object.freeze({
   mondes: 2,
-  plans: 3,
+  plans: 6,
   profondeurTour: 5,
-  poidsCourant: 0.25,
+  poidsCourant: 0.373,
   reponsesAdverses: false,
   mulliganMin: 2,
 });
