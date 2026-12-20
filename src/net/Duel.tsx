@@ -38,7 +38,7 @@ type Etape =
 /** Partie neuve de l'hôte : chaque joueur avec le deck qu'il a choisi, avant-partie prête pour les dés. */
 function partieDuel(deckHote: string, deckInvite: string): Session {
   const initial = createInitialState({ p1: 'Hôte', p2: 'Invité' });
-  let s = createSession({ ...initial, settings: { ...initial.settings, assisted: false } });
+  let s = createSession({ ...initial, settings: { ...initial.settings, assisted: true } });
   for (const [player, deckId] of [['p1', deckHote], ['p2', deckInvite]] as const) {
     const locked = demoLockedDeck(deckId, newSeed());
     if (locked) s = dispatch(s, { type: 'lockDeck', player, locked });

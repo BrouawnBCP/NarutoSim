@@ -19,7 +19,7 @@ export interface Mode {
 export const MODES: readonly Mode[] = [
   { id: 'duel', big: 'Duel', sub: 'En ligne', desc: 'Affronte un ami avec ton deck, en direct.' },
   { id: 'dojo', big: 'Dojo', sub: "Contre l'IA", desc: "Entraîne-toi contre l'ordinateur." },
-  { id: 'libre', big: 'Libre', sub: 'Bac à sable', desc: 'Déplace les cartes à la main, sans arbitre.' },
+  { id: 'libre', big: 'Libre', sub: 'Les deux camps', desc: 'Joue les deux côtés, règles auto ou bac à sable.' },
   { id: 'decks', big: 'Decks', sub: 'Construire', desc: 'Compose et enregistre tes decks de 50 cartes.' },
   { id: 'lecon', big: 'Leçon', sub: 'Tutoriel', desc: 'Apprends les règles pas à pas.' },
 ];

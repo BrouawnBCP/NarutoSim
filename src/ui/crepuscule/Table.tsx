@@ -48,7 +48,8 @@ const DECK_LUI = 'demo-sasuke';
 /** Nouvelle partie Libre : decks choisis (src/ui/crepuscule/ChoixDeck.tsx) verrouillés, avant-partie prête pour les dés. */
 export function nouvellePartie(deckMoi: string = DECK_MOI, deckLui: string = DECK_LUI): Session {
   let state = createInitialState({ p1: 'Toi', p2: 'Adversaire' });
-  state = { ...state, settings: { ...state.settings, assisted: false } };
+  // Mode assisté par défaut (pioche et phases automatiques) ; interrupteur dans le menu de la partie.
+  state = { ...state, settings: { ...state.settings, assisted: true } };
   let session = createSession(state);
   for (const [player, deckId] of [[MOI_LIBRE, deckMoi], [LUI_LIBRE, deckLui]] as const) {
     const locked = demoLockedDeck(deckId, newSeed());
@@ -160,6 +161,17 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     setApercuBrut(v);
   };
   const [menu, setMenu] = useState<Menu | null>(null);
+  // Mode assisté : une action refusée par le moteur laisse une entrée « ⚠ » dans le journal, montrée quelques secondes.
+  const [refus, setRefus] = useState<string | null>(null);
+  const dernier = state.log[state.log.length - 1];
+  const refusSeq = dernier && dernier.seq === state.seq && dernier.text.startsWith('⚠') && (!enLigne || dernier.player === MOI || dernier.player === null) ? dernier.seq : -1;
+  useEffect(() => {
+    if (refusSeq < 0 || !dernier) return;
+    setRefus(dernier.text.replace(/^⚠\s*/, ''));
+    const t = window.setTimeout(() => setRefus(null), 3500);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refusSeq]);
   const [pile, setPile] = useState<{ joueur: PlayerId; zone: ZoneId } | null>(null);
   const [attaque, setAttaque] = useState<Attaque | null>(null);
   const [glisse, setGlisse] = useState<Glisse | null>(null);
@@ -423,6 +435,9 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     ouvrirMenu(e, 'Partie', [
       { libelle: 'Redresser les cartes du joueur actif', action: () => act({ type: 'readyAll', player: state.turn.activePlayer }) },
       { libelle: 'Trier ta main', action: () => act({ type: 'sortHand', player: MOI }) },
+      state.settings.assisted
+        ? { libelle: 'Règles auto → passer en bac à sable', action: () => act({ type: 'setSettings', settings: { assisted: false } }) }
+        : { libelle: 'Bac à sable → activer les règles auto', action: () => act({ type: 'setSettings', settings: { assisted: true } }) },
       apercu === 'texte'
         ? { libelle: 'Aperçu : grande carte', action: () => setApercu('carte') }
         : { libelle: 'Aperçu : fiche texte', action: () => setApercu('texte') },
@@ -1240,9 +1255,18 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
         <path d="M0 0 L 1280 0 L 1280 200 C 900 206, 300 202, 0 206 Z" fill="#140e16" opacity="0.35" />
       </svg>
 
+      {refus && (
+        <div
+          onClick={() => setRefus(null)}
+          style={{ position: 'absolute', left: 440, top: 44, width: 400, zIndex: 60, padding: '8px 14px', borderRadius: 10, background: '#2a0f14', border: '2px solid #f7c21b', color: '#fff4de', fontSize: 13, textAlign: 'center', boxShadow: '0 8px 20px rgba(10,5,15,.6)', cursor: 'pointer' }}
+        >
+          ⚠ {refus}
+        </div>
+      )}
       <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 34, background: INK, display: 'flex', alignItems: 'center', gap: 16, padding: '0 18px', boxSizing: 'border-box' }}>
         <div className="crep-lien" title="Menu de la partie" style={{ fontSize: 15, color: '#fff4c4' }} onClick={menuPartie} onContextMenu={menuPartie}>
           {enJeu ? `Tour ${tour.number} · ${actif === MOI ? 'Toi' : 'Adversaire'}` : 'Avant-partie'}
+          <span style={{ fontSize: 11, opacity: 0.7, marginLeft: 8 }}>{state.settings.assisted ? '· Règles auto' : '· Bac à sable'}</span>
         </div>
         <div style={{ display: 'flex', gap: 6, flexGrow: 1, justifyContent: 'center' }}>
           {PHASES.map((ph) => {
