@@ -2,6 +2,7 @@
 // La partie Libre est gardée quand on revient à l'accueil : « Libre » la reprend ; « Nouvelle partie » ramène au choix des decks.
 
 import { useState } from 'react';
+import { Dojo } from '../../ai/Dojo';
 import { Duel, duelEnCours } from '../../net/Duel';
 import { roomFromUrl } from '../../net/room';
 import type { Session } from '../../game/history';
@@ -10,7 +11,7 @@ import { Accueil, Bientot, MODES, type Mode } from './Accueil';
 import { ChoixLibre } from './ChoixDeck';
 import { nouvellePartie, Table } from './Table';
 
-type Ecran = { type: 'accueil' } | { type: 'bientot'; mode: Mode } | { type: 'table' } | { type: 'duel' } | { type: 'choixLibre' };
+type Ecran = { type: 'accueil' } | { type: 'bientot'; mode: Mode } | { type: 'table' } | { type: 'duel' } | { type: 'dojo' } | { type: 'choixLibre' };
 
 export function CrepusculeApp() {
   // Les images des cartes en ligne arrivent après le premier affichage : tout est redessiné.
@@ -30,6 +31,9 @@ export function CrepusculeApp() {
       setEcran({ type: session ? 'table' : 'choixLibre' });
     } else if (mode.id === 'duel') {
       setEcran({ type: 'duel' });
+    } else if (mode.id === 'dojo') {
+      // Partie contre l'IA (chantier E, src/ai/Dojo.tsx).
+      setEcran({ type: 'dojo' });
     } else {
       setEcran({ type: 'bientot', mode });
     }
@@ -50,6 +54,7 @@ export function CrepusculeApp() {
     return <Table session={session} setSession={setSession} accueil={accueil} nouvelle={nouvelle} />;
   }
   if (ecran.type === 'duel') return <Duel accueil={accueil} />;
+  if (ecran.type === 'dojo') return <Dojo accueil={accueil} />;
   if (ecran.type === 'bientot') return <Bientot mode={ecran.mode} retour={accueil} />;
   return <Accueil index={index} setIndex={setIndex} choisir={choisir} />;
 }
