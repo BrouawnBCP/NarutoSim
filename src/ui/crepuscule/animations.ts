@@ -51,7 +51,7 @@ export function mouvementReduit(): boolean {
 }
 
 /** Centre et taille de mise en page (sans les transformations) d'un élément, en pixels de scène. */
-function place(el: HTMLElement, racine: HTMLElement): Place | null {
+export function place(el: HTMLElement, racine: HTMLElement): Place | null {
   let x = 0;
   let y = 0;
   let n: HTMLElement | null = el;

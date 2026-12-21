@@ -31,6 +31,7 @@ export function declareAttack(state: GameState, player: PlayerId, attacker: stri
   if (!card) return;
   card.rested = true;
   state.battle = { player, attacker, target, step: 'declared' };
+  state.lastAttack = { attacker, target, seq: state.seq };
   log(state, player, `${cardName(state, attacker)} attaque ${cardName(state, target)}`);
   state.battle.step = 'triggers';
   fireTrigger(state, attacker, 'whenAttacking');

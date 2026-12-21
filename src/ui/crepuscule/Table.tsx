@@ -23,6 +23,7 @@ import {
   prenom, soutienDe, teinteDos, teinteVie, textesDe, conditionDe, VERT,
 } from './cartes';
 import { BandeauTour } from './BandeauTour';
+import { FlecheAttaque, type AttaqueMontree } from './FlecheAttaque';
 import { Scene, useScene } from './Scene';
 import { useAnimationsCartes } from './animations';
 import { imageCarte, imageDos } from './images';
@@ -186,6 +187,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   }, [refusSeq]);
   const [pile, setPile] = useState<{ joueur: PlayerId; zone: ZoneId } | null>(null);
   const [attaque, setAttaque] = useState<Attaque | null>(null);
+  /** Bac à sable : dernière attaque déclarée ici, pour la flèche (en mode assisté, elle vient de l'état). */
+  const [flecheLocale, setFlecheLocale] = useState<AttaqueMontree | null>(null);
   const [choix, setChoix] = useState<ChoixLocal | null>(null);
   // Bandeau « Début du tour » : à chaque nouveau tour (pas à la reprise d'une partie, ni après Annuler).
   // En ligne, seulement pour ton tour ; en Libre, pour chaque camp.
@@ -345,6 +348,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     act({ type: 'setRested', uid: attaquant, rested: true });
     const a = { attaquant, cible };
     setChoisie(attaquant);
+    setFlecheLocale({ ...a, cle: `l${Date.now()}` });
     // En ligne, les Soutiens du défenseur sont cachés à l'attaquant : pas de panneau « Riposte ! » chez lui,
     // l'attaque se résout (le défenseur peut annuler et riposter à la main). La vraie riposte partagée
     // viendra de state.battle (chantier A).
@@ -1735,6 +1739,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       {rendreTerrain(MOI, LIGNES_MOI.perso)}
 
       {compteurVie}
+      <FlecheAttaque state={state} locale={flecheLocale} tenue={!!attaque} />
       {mainAdverse}
       {detail}
       {panneauRiposte}

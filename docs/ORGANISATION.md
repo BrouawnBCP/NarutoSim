@@ -214,6 +214,8 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   propriété CSS `translate`) pour Riposte / Réponse / attente, Choisis, avant-partie et visionneuse de pile ; la fiche d'aperçu ne bouge pas.
   Soutiens face cachée activables (`supportRefusal` nul) : lueur cyan qui respire (`crep-activable`, style injecté dans Table.tsx), vue
   seulement par leur propriétaire ; clic gauche = activer.
+  Flèche d'attaque (21/12, demande de l'utilisateur) : `src/ui/crepuscule/FlecheAttaque.tsx`, arc rouge de l'attaquant à la cible, tant que
+  l'attaque attend une riposte et au moins 1,5 s (`DUREE_FLECHE`). Côté moteur, nouveau champ `GameState.lastAttack` (posé par `declareAttack`).
   Petite coquille vue au passage : « Toi commences » / « Toi choisit qui commence » dans l'avant-partie de Libre (nom « Toi » + verbe).
 - [A → D] Nouvelles formes d'état et d'actions (`GameState.chain`, `players[p].life`, plus de DON!! ni de cartes de Vie) :
   `net/` et `legacy-op/game/replay.ts` seront à adapter au moment de brancher la salle sur le nouveau moteur.

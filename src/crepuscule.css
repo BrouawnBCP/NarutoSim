@@ -771,6 +771,38 @@ a:hover {
   }
 }
 
+/* Flèche d'attaque (ui/crepuscule/FlecheAttaque.tsx) : au-dessus des cartes, sous les fenêtres. */
+.crep-fleche {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(10, 5, 15, 0.6));
+  transition: opacity 0.25s ease-out;
+}
+
+.crep-fleche-corps {
+  fill: none;
+  stroke-dasharray: 1 2;
+  animation: crep-fleche-trace 0.35s ease-out backwards;
+}
+
+.crep-fleche-pointe {
+  animation: crep-fleche-pointe 0.15s ease-out 0.28s backwards;
+}
+
+@keyframes crep-fleche-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes crep-fleche-pointe {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Moins d'animations demandées : plus de transitions (les glissements et retournements de
    ui/crepuscule/animations.ts sont coupés de leur côté). */
 @media (prefers-reduced-motion: reduce) {

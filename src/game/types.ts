@@ -225,6 +225,8 @@ export interface GameState {
   lobby: LobbyState;
   settings: Settings;
   battle?: Battle;
+  /** Dernière attaque déclarée, gardée après sa résolution (flèche d'attaque) ; `seq` = action qui l'a déclarée. */
+  lastAttack?: { attacker: string; target: string; seq: number };
   /** Chaîne de Soutiens en cours (dernier maillon = premier résolu). */
   chain: ChainLink[];
   /** Fenêtre de réponse ouverte (riposte à une attaque ou à un Soutien). */
