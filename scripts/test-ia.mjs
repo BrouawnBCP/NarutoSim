@@ -51,6 +51,17 @@ function rng(seed) {
 /** Nombre de coups joués par type, toutes parties confondues. */
 const STATS = {};
 
+/** Tours du Leader Sasuke (Normal et Difficile) : l'effet « pioche 1, repose 1 » doit ouvrir le tour. */
+const FILTRAGE = { premier: 0, tard: 0 };
+const GESTES = ['normalSummon', 'summonEx', 'setSupport', 'activateSupport', 'declareAttack', 'recovery'];
+function suivreFiltrage(s, a, niveau) {
+  if (niveau === 'facile' || s.turn.activePlayer !== a.player || s.turn.phase !== 'main' || s.window || s.pending?.length) return;
+  const engage = dernierEngagement === `${a.player}${s.turn.number}`;
+  if (a.type === 'activateAbility' && s.cards[a.uid].cardId === 'N-012') FILTRAGE[engage ? 'tard' : 'premier']++;
+  else if (GESTES.includes(a.type)) dernierEngagement = `${a.player}${s.turn.number}`;
+}
+let dernierEngagement = '';
+
 /** Partie complète IA contre IA ; renvoie l'état final et le nombre d'actions. */
 function partie({ seed, niveaux, decks = ['demo-naruto', 'demo-sasuke'] }) {
   const hasard = rng(seed);
@@ -60,9 +71,11 @@ function partie({ seed, niveaux, decks = ['demo-naruto', 'demo-sasuke'] }) {
   s = E.applyAction(s, { type: 'lockDeck', player: 'p2', locked: E.demoLockedDeck(decks[1], seed * 7 + 2) });
   s = E.applyAction(s, { type: 'rollDice', p1: seed % 2 ? 6 : 1, p2: seed % 2 ? 1 : 6 });
   let actions = 0;
+  dernierEngagement = '';
   for (; actions < 3000 && !s.gameOver; actions++) {
     const a = E.choisirAction(s, 'p1', niveaux.p1, hasard) ?? E.choisirAction(s, 'p2', niveaux.p2, hasard);
     assert.ok(a, `personne n'agit (tour ${s.turn.number}, phase ${s.turn.phase}) : ${s.log.slice(-3).map((e) => e.text).join(' / ')}`);
+    suivreFiltrage(s, a, niveaux[a.player]);
     const avant = s.log.length;
     s = E.applyAction(s, a);
     STATS[a.type] = (STATS[a.type] ?? 0) + 1;
@@ -99,6 +112,11 @@ test('IA : le niveau normal attaque et pose des cartes', () => {
   const textes = s.log.map((e) => e.text).join('\n');
   assert.match(textes, / attaque /);
   assert.match(textes, /apparaît|apparition|fait apparaître/i);
+});
+
+test("IA : l'effet gratuit de Sasuke est utilisé avant tout autre geste du tour", () => {
+  assert.ok(FILTRAGE.premier > 20, JSON.stringify(FILTRAGE));
+  assert.equal(FILTRAGE.tard, 0, JSON.stringify(FILTRAGE));
 });
 
 test('IA : bilan', () => {

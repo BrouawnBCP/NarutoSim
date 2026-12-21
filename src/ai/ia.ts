@@ -63,6 +63,14 @@ export interface Profil {
   balayage: number;
   /** Part de la perte attendue d'un attaquant face aux ripostes adverses probables. */
   risqueRiposte: number;
+  // ----- Avantage de cartes et ordre des gestes -----
+  /** Qualité de la main : part de la valeur des cartes en main (Personnages selon leurs stats,
+   *  Soutiens selon leur valeur cachée). Très faible : départage la carte à reposer sans pousser
+   *  l'IA à garder ses cartes (à 0.15, elle perdait : 90/200). */
+  qualiteMain: number;
+  /** Ordre : bonus aux gestes qui piochent, regardent ou filtrent, en phase principale. Principe des
+   *  jeux de cartes : chercher l'information avant de s'engager (choisir ses coups sur la main finale). */
+  ordreSelection: number;
 }
 
 export const PROFIL_BASE: Readonly<Profil> = Object.freeze({
@@ -84,6 +92,8 @@ export const PROFIL_BASE: Readonly<Profil> = Object.freeze({
   reserveRiposte: 6,
   balayage: 0.6,
   risqueRiposte: 1,
+  qualiteMain: 0.01,
+  ordreSelection: 3,
 });
 
 /** Profil du niveau difficile, trouvé par la recherche de nuit (scripts/nuit-ia.mjs, 21/12, 598 essais,
@@ -92,6 +102,7 @@ export const PROFIL_DIFFICILE: Readonly<Profil> = Object.freeze({
   vie: 9.474, main: 1.969, mainAdverse: 1.316, soutienCache: 9.328, chakra: 4.701, risqueIncline: 0.35,
   attaquePossible: 0.365, persoPow: 0.746, persoDmg: 4.106, persoHp: 0.306, persoEx: 4, inclineMenace: 0.503,
   inclineSur: 0.082, letal: 646.452, presqueLetal: 65.196, reserveRiposte: 11.308, balayage: 0.6, risqueRiposte: 0.636,
+  qualiteMain: 0.01, ordreSelection: 3,
 });
 
 /** Profil en vigueur pendant un appel à `choisirAction` (le calcul est synchrone). */
@@ -101,6 +112,44 @@ function valeurPerso(state: GameState, uid: string): number {
   const def = cardDef(state.cards[uid].cardId);
   if (!def) return 0;
   return currentPower(state, uid) * P.persoPow + currentDmg(state, uid) * P.persoDmg + Math.max(0, remainingHp(state, uid)) * P.persoHp + (isEx(def) ? P.persoEx : 0);
+}
+
+/** Valeur d'une carte en main (avant le facteur `qualiteMain`). */
+function valeurEnMain(cardId: string): number {
+  const def = cardDef(cardId);
+  if (!def) return 0;
+  if (isCharacter(def)) return (def.pow ?? 0) * P.persoPow + (def.dmg ?? 0) * P.persoDmg + (def.hp ?? 0) * P.persoHp + (isEx(def) ? P.persoEx : 0);
+  return def.support ? P.soutienCache : 0;
+}
+
+/** Ops qui piochent, regardent ou filtrent : de l'information avant de s'engager. */
+const OPS_SELECTION = new Set(['draw', 'lookTop', 'putBack', 'reveal']);
+
+/** Ce geste de phase principale pioche, regarde ou filtre-t-il ? */
+function estSelection(state: GameState, a: GameAction): boolean {
+  let effet: { ops: { k: string }[] } | undefined;
+  if (a.type === 'activateAbility') effet = cardRules(state.cards[a.uid].cardId).abilities.find((x) => x.trigger === 'activateMain');
+  else if (a.type === 'activateSupport') effet = cardRules(state.cards[a.uid].cardId).support;
+  return !!effet?.ops.some((o) => OPS_SELECTION.has(o.k));
+}
+
+/**
+ * Capacité sans coût qui pioche puis repose autant de cartes (Sasuke, Leader) : la main ne perd rien,
+ * donc autant choisir ses coups après. Il faut de quoi piocher.
+ */
+function estFiltrageGratuit(state: GameState, a: GameAction, moi: PlayerId): boolean {
+  if (a.type !== 'activateAbility') return false;
+  const ab = cardRules(state.cards[a.uid].cardId).abilities.find((x) => x.trigger === 'activateMain');
+  if (!ab || ab.cost > 0 || !ab.once) return false;
+  const total = (k: 'draw' | 'putBack') => ab.ops.reduce((t, o) => t + (o.k === k ? o.n : 0), 0);
+  const pioche = total('draw');
+  return pioche > 0 && total('putBack') === pioche && ab.ops.every((o) => o.k === 'draw' || o.k === 'putBack') && state.players[moi].zones.deck.length > pioche;
+}
+
+/** Bonus d'ordre d'un geste pendant ma phase principale (0 ailleurs). */
+function bonusOrdre(state: GameState, a: GameAction, moi: PlayerId): number {
+  if (state.turn.activePlayer !== moi || state.turn.phase !== 'main' || state.window || state.pending?.length) return 0;
+  return estSelection(state, a) ? P.ordreSelection : 0;
 }
 
 /** Ce Soutien peut-il servir de riposte pendant le tour adverse ? */
@@ -259,6 +308,7 @@ export function evaluer(state: GameState, moi: PlayerId, fin = false): number {
   }
   for (const uid of pl.zones.characters) v -= valeurPerso(state, uid);
   v += pm.zones.hand.length * P.main - pl.zones.hand.length * P.mainAdverse;
+  if (P.qualiteMain) for (const uid of pm.zones.hand) v += valeurEnMain(state.cards[uid].cardId) * P.qualiteMain;
   v += pm.zones.support.filter((u) => !state.cards[u].faceUp).length * P.soutienCache;
   v -= pl.zones.support.filter((u) => !state.cards[u].faceUp).length * P.soutienCache;
   v += availableChakra(state, moi) * P.chakra;
@@ -403,7 +453,9 @@ function jusquAuCalme(state: GameState, moi: PlayerId, profondeur: number, fin: 
     if (choix) {
       let uids = choix.candidates.slice(0, choix.max);
       if (choix.player === moi && profondeur === 0) {
-        const meilleur = meilleurCoup(s, moi, 1, () => 0.5, 0, fin);
+        // Difficile, pendant son tour : la carte à garder ou à reposer se juge sur la suite du tour.
+        const prevoir = fin && R.choixPrevus && s.turn.activePlayer === moi;
+        const meilleur = meilleurCoup(s, moi, prevoir ? 0 : 1, () => 0.5, 0, fin);
         if (meilleur?.type === 'chooseCards') uids = meilleur.uids;
       }
       const suivant = applyAction(s, { type: 'chooseCards', player: choix.player, uids });
@@ -422,7 +474,7 @@ function jusquAuCalme(state: GameState, moi: PlayerId, profondeur: number, fin: 
 }
 
 /** Gestes de la phase principale que le niveau difficile prolonge jusqu'à la fin du tour. */
-const GESTES_DU_TOUR: readonly GameAction['type'][] = ['normalSummon', 'summonEx', 'setSupport', 'activateSupport', 'activateAbility', 'declareAttack', 'recovery'];
+const GESTES_DU_TOUR: readonly GameAction['type'][] = ['normalSummon', 'summonEx', 'setSupport', 'activateSupport', 'activateAbility', 'declareAttack', 'recovery', 'chooseCards'];
 
 /**
  * Niveau difficile : après le coup essayé, la suite du tour jouée au mieux immédiat (quelques gestes).
@@ -472,7 +524,7 @@ function essai(state: GameState, a: GameAction, moi: PlayerId, profondeur: numbe
     }
   }
   const calme = jusquAuCalme(apres, moi, profondeur, fin);
-  if (fin && profondeur === 0 && GESTES_DU_TOUR.includes(a.type)) {
+  if (fin && profondeur === 0 && GESTES_DU_TOUR.includes(a.type) && (a.type !== 'chooseCards' || R.choixPrevus)) {
     const suite = suiteDuTour(calme, moi);
     return { note: suite.note - risque, finTour: suite.fin };
   }
@@ -493,6 +545,7 @@ function meilleurCoup(state: GameState, moi: PlayerId, profondeur: number, hasar
     let n = noteCoup(state, a, moi, profondeur, fin);
     // Préférer ne rien faire à égalité (évite de dépenser pour rien) ; un peu de hasard au niveau facile.
     if (a.type === 'endTurn' || a.type === 'passResponse') n += 0.5;
+    n += bonusOrdre(state, a, moi);
     n += (hasard() - 0.5) * 2 * bruit;
     if (n > note) {
       note = n;
@@ -534,6 +587,10 @@ export interface Recherche {
   reponsesAdverses: boolean;
   /** Mulligan si la main a moins de ce nombre de Personnages qui apparaissent normalement. */
   mulliganMin: number;
+  /** Les choix de cartes de son tour (carte reposée sur le deck…) sont jugés sur la suite du tour. */
+  choixPrevus: boolean;
+  /** Un filtrage gratuit (piocher puis reposer) se fait avant tout autre geste du tour. */
+  filtrageDabord: boolean;
 }
 
 export const RECHERCHE_DIFFICILE: Readonly<Recherche> = Object.freeze({
@@ -543,6 +600,8 @@ export const RECHERCHE_DIFFICILE: Readonly<Recherche> = Object.freeze({
   poidsCourant: 0.373,
   reponsesAdverses: false,
   mulliganMin: 2,
+  choixPrevus: true,
+  filtrageDabord: true,
 });
 
 const RECHERCHE_SIMPLE: Readonly<Recherche> = Object.freeze({ ...RECHERCHE_DIFFICILE, mondes: 1, plans: 0, reponsesAdverses: false });
@@ -559,6 +618,11 @@ function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasa
   const legales = actionsLegales(state, moi);
   if (!legales.length) return null;
   if (legales.length === 1) return legales[0];
+  // S'informer avant de s'engager : un filtrage gratuit passe avant tout autre geste du tour.
+  if (niveau !== 'facile' && R.filtrageDabord) {
+    const gratuit = legales.find((a) => estFiltrageGratuit(state, a, moi));
+    if (gratuit) return gratuit;
+  }
   const { mondes: nm, plans } = R;
   const fin = niveau === 'difficile';
   const bruit = niveau === 'facile' ? 6 : 0;
@@ -567,6 +631,7 @@ function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasa
     const essais = mondes.map((w) => essai(w, a, moi, 0, fin));
     let n = essais.reduce((t, e) => t + e.note, 0) / essais.length;
     if (a.type === 'endTurn' || a.type === 'passResponse') n += 0.5;
+    n += bonusOrdre(state, a, moi);
     n += (hasard() - 0.5) * 2 * bruit;
     return { a, n, fins: essais.map((e) => e.finTour) };
   });
@@ -583,7 +648,7 @@ function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasa
     if (r.n === -Infinity) continue;
     const apres = r.fins.map((f) => evaluer(tourAdverse(f, moi), moi, false));
     // La note du tour en cours compte encore un peu (le monde tiré au hasard est bruité).
-    const n = apres.reduce((t, v) => t + v, 0) / apres.length + R.poidsCourant * r.n + (r.a.type === 'endTurn' ? 0.5 : 0);
+    const n = apres.reduce((t, v) => t + v, 0) / apres.length + R.poidsCourant * r.n + (r.a.type === 'endTurn' ? 0.5 : 0) + bonusOrdre(state, r.a, moi);
     if (n > note) {
       note = n;
       meilleur = r;

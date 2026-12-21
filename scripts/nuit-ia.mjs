@@ -92,7 +92,7 @@ async function principal() {
   });
   const E = await import(pathToFileURL(bundle).href);
 
-  const HEURES = +(process.argv[2] ?? 7);
+  const HEURES = process.argv[2] === 'comparer' ? 0 : +(process.argv[2] ?? 7);
   const MS_MAX = +(process.argv[3] ?? 60);
   const fin = Date.now() + HEURES * 3600e3;
   const journal = join(out, 'nuit-ia.log');
@@ -102,7 +102,7 @@ async function principal() {
     console.log(ligne);
     appendFileSync(journal, ligne + '\n');
   };
-  writeFileSync(journal, '');
+  if (process.argv[2] !== 'comparer') writeFileSync(journal, '');
 
   const nb = Math.max(1, availableParallelism() - 1);
   const travailleurs = Array.from({ length: nb }, () => new Worker(fileURLToPath(import.meta.url), { workerData: { bundle: pathToFileURL(bundle).href, cards: join(root, 'data', 'cards.json') } }));
@@ -166,6 +166,16 @@ async function principal() {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   })();
+  // Mode comparaison : `node scripts/nuit-ia.mjs comparer '<json>' [parties]` joue le Difficile actuel
+  // contre lui-même modifié par <json> ({ profil?: {...}, recherche?: {...} }), puis s'arrête.
+  if (process.argv[2] === 'comparer') {
+    const mod = JSON.parse(process.argv[3] ?? '{}');
+    const autre = { profil: { ...depart.profil, ...mod.profil }, recherche: { ...depart.recherche, ...mod.recherche } };
+    const r = await serie(depart, autre, +(process.argv[4] ?? 200));
+    log(`Comparaison : actuel contre ${process.argv[3]} : ${r.g}/${r.n} (${((100 * r.g) / Math.max(1, r.n)).toFixed(0)} %), ${r.ms.toFixed(0)} ms par geste`);
+    for (const w of travailleurs) await w.terminate();
+    return;
+  }
   const CLES = Object.keys(depart.profil).filter((k) => k !== 'risqueIncline');
   const borne = (v, a, b) => Math.max(a, Math.min(b, v));
   function muter(c) {
