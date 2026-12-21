@@ -591,6 +591,13 @@ export interface Recherche {
   choixPrevus: boolean;
   /** Un filtrage gratuit (piocher puis reposer) se fait avant tout autre geste du tour. */
   filtrageDabord: boolean;
+  // ----- Plan de tour -----
+  /** Une victoire prévue est rejouée dans ce nombre de mondes où l'adversaire riposte (0 = non). */
+  mondesLetal: number;
+  /** Part de ces mondes à gagner pour se lancer sans autre réflexion. */
+  seuilLetal: number;
+  /** L'objectif du tour (gagner, défendre, avantage, construire) ajuste les poids du jugement. */
+  objectifs: boolean;
 }
 
 export const RECHERCHE_DIFFICILE: Readonly<Recherche> = Object.freeze({
@@ -602,12 +609,75 @@ export const RECHERCHE_DIFFICILE: Readonly<Recherche> = Object.freeze({
   mulliganMin: 2,
   choixPrevus: true,
   filtrageDabord: true,
+  mondesLetal: 6,
+  seuilLetal: 0.5,
+  objectifs: true,
 });
 
-const RECHERCHE_SIMPLE: Readonly<Recherche> = Object.freeze({ ...RECHERCHE_DIFFICILE, mondes: 1, plans: 0, reponsesAdverses: false });
+const RECHERCHE_SIMPLE: Readonly<Recherche> = Object.freeze({ ...RECHERCHE_DIFFICILE, mondes: 1, plans: 0, reponsesAdverses: false, mondesLetal: 0, objectifs: false });
 
 /** Recherche en vigueur pendant un appel à `choisirAction`. */
 let R: Readonly<Recherche> = RECHERCHE_SIMPLE;
+
+// ---------------------------------------------------------------------------------------------
+// Chemin de pensée du niveau difficile. Avant chaque geste de son tour, dans cet ordre :
+//   1. s'informer (filtrage gratuit) ;
+//   2. mesurer le danger et choisir l'objectif du tour, qui ajuste le jugement ;
+//   3. comparer les coups possibles, chacun prolongé jusqu'à la fin du tour ;
+//   4. une victoire en vue : vérifier qu'elle tient malgré les ripostes, et se lancer ;
+//   5. sinon départager les meilleurs coups sur le tour adverse simulé.
+// Le chemin est refait à chaque geste : garder le plan du geste d'avant, à la lettre (181/400) ou
+// par un simple avantage (gain des étapes 2 et 4 annulé), faisait perdre des parties.
+
+export type Objectif = 'gagner' | 'defendre' | 'avantage' | 'construire';
+
+/** DMG total que `p` peut infliger au plus à son prochain tour avec ce qu'il a déjà en jeu. */
+function dmgEnJeu(state: GameState, p: PlayerId): number {
+  const z = state.players[p].zones;
+  return [...z.leader, ...z.characters].reduce((t, u) => t + currentDmg(state, u) - (state.cards[u].dmgModifier ?? 0), 0);
+}
+
+/** Objectif du tour, d'après le danger immédiat, la course à la Vie et le terrain. */
+export function objectifDuTour(state: GameState, moi: PlayerId): Objectif {
+  const lui = opponentOf(moi);
+  const danger = dmgEnJeu(state, lui) / Math.max(1, state.players[moi].life);
+  const pression = dmgEnJeu(state, moi) / Math.max(1, state.players[lui].life);
+  if (pression >= 0.6 && pression >= danger) return 'gagner';
+  if (danger >= 0.6) return 'defendre';
+  const terrain = (p: PlayerId) => state.players[p].zones.characters.reduce((t, u) => t + valeurPerso(state, u), 0);
+  return terrain(lui) > terrain(moi) ? 'avantage' : 'construire';
+}
+
+/** Ce que chaque objectif change au jugement (facteurs sur les poids). */
+const AJUSTEMENTS: Readonly<Record<Objectif, Partial<Record<keyof Profil, number>>>> = {
+  gagner: { vie: 1.25, attaquePossible: 1.2, reserveRiposte: 0.8 },
+  defendre: { reserveRiposte: 1.3, soutienCache: 1.15, inclineMenace: 1.3, presqueLetal: 1.5 },
+  avantage: { main: 1.25, mainAdverse: 1.25, persoDmg: 1.15, persoPow: 1.15 },
+  construire: { soutienCache: 1.1, persoDmg: 1.1, main: 1.1 },
+};
+
+function profilPour(objectif: Objectif, base: Readonly<Profil>): Readonly<Profil> {
+  const res: Profil = { ...base };
+  for (const [k, f] of Object.entries(AJUSTEMENTS[objectif]) as [keyof Profil, number][]) res[k] = base[k] * f;
+  return res;
+}
+
+/** Le geste `a` puis le reste du tour, l'adversaire ripostant avec les cartes prêtées dans ce monde. */
+function tourAvecRipostes(state: GameState, a: GameAction, moi: PlayerId): GameState {
+  let s = applyAction(state, a);
+  for (let i = 0; i < 60 && !s.gameOver; i++) {
+    const qui = s.pending?.[0]?.player ?? s.window?.player ?? s.turn.activePlayer;
+    const suite = meilleurCoup(s, qui, 1, () => 0.5, 0, qui === moi);
+    if (!suite || suite.type === 'endTurn') break;
+    const apres = applyAction(s, suite);
+    if (refuse(s, apres)) break;
+    s = apres;
+  }
+  return s;
+}
+
+/** Au-delà : la note vient d'une partie gagnée dans au moins un des mondes essayés. */
+const NOTE_VICTOIRE = 20000;
 
 /**
  * Décision au sommet : chaque coup permis est noté dans quelques mondes possibles (moyenne) ; au
@@ -623,6 +693,10 @@ function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasa
     const gratuit = legales.find((a) => estFiltrageGratuit(state, a, moi));
     if (gratuit) return gratuit;
   }
+  const principale = state.turn.activePlayer === moi && isOpenState(state) && state.turn.phase === 'main';
+  if (principale && R.objectifs) {
+    P = profilPour(objectifDuTour(state, moi), P);
+  }
   const { mondes: nm, plans } = R;
   const fin = niveau === 'difficile';
   const bruit = niveau === 'facile' ? 6 : 0;
@@ -636,8 +710,27 @@ function decider(state: GameState, moi: PlayerId, niveau: NiveauIA, hasard: Hasa
     return { a, n, fins: essais.map((e) => e.finTour) };
   });
   notes.sort((x, y) => y.n - x.n);
-  const principale = state.turn.activePlayer === moi && isOpenState(state) && state.turn.phase === 'main';
-  if (!plans || !principale || notes[0].n >= 50000) return notes[0].a;
+  if (!plans || !principale) return notes[0].a;
+  if (notes[0].n >= NOTE_VICTOIRE) {
+    if (!R.mondesLetal) {
+      if (notes[0].n >= 50000) return notes[0].a;
+    } else {
+      // Victoire en vue : tient-elle si l'adversaire riposte ? On garde la ligne la plus sûre.
+      const essaisLetal = Array.from({ length: R.mondesLetal }, () => monde(state, moi, hasard));
+      let sure = notes[0];
+      let gagnes = -1;
+      for (const r of notes.filter((x) => x.n >= NOTE_VICTOIRE).slice(0, 5)) {
+        const fins = essaisLetal.map((w) => tourAvecRipostes(w, r.a, moi));
+        const g = fins.filter((f) => f.gameOver?.winner === moi).length;
+        if (g > gagnes) [sure, gagnes] = [r, g];
+        // Pas sûre : la ligne est jugée sur ce qu'il reste une fois les ripostes passées.
+        r.fins = fins;
+        r.n = fins.reduce((t, f) => t + Math.max(-1000, Math.min(1000, evaluer(f, moi, true))), 0) / fins.length;
+      }
+      if (gagnes >= R.seuilLetal * R.mondesLetal) return sure.a;
+      notes.sort((x, y) => y.n - x.n);
+    }
+  }
   // Plans retenus : les meilleurs, et toujours « finir le tour maintenant » pour comparaison.
   const retenus = notes.slice(0, plans);
   const fin0 = notes.find((x) => x.a.type === 'endTurn');

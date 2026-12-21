@@ -129,7 +129,8 @@ async function principal() {
       else attente.push(envoyer);
     });
 
-  let graine = 10000;
+  // GRAINE=<n> : d'autres parties, pour confirmer un réglage choisi sur les parties habituelles.
+  let graine = +(process.env.GRAINE ?? 10000);
   /** Parties A contre B : mêmes graines, chacun des deux côtés, les deux decks. */
   async function serie(a, b, parties) {
     const taches = [];
@@ -166,13 +167,16 @@ async function principal() {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   })();
-  // Mode comparaison : `node scripts/nuit-ia.mjs comparer '<json>' [parties]` joue le Difficile actuel
+  // Mode comparaison : `node scripts/nuit-ia.mjs comparer '<json>' [parties] ['<json actuel>']` joue le Difficile actuel
   // contre lui-même modifié par <json> ({ profil?: {...}, recherche?: {...} }), puis s'arrête.
   if (process.argv[2] === 'comparer') {
     const mod = JSON.parse(process.argv[3] ?? '{}');
     const autre = { profil: { ...depart.profil, ...mod.profil }, recherche: { ...depart.recherche, ...mod.recherche } };
-    const r = await serie(depart, autre, +(process.argv[4] ?? 200));
-    log(`Comparaison : actuel contre ${process.argv[3]} : ${r.g}/${r.n} (${((100 * r.g) / Math.max(1, r.n)).toFixed(0)} %), ${r.ms.toFixed(0)} ms par geste`);
+    // 5e argument facultatif : modifie aussi le camp « actuel ».
+    const modA = JSON.parse(process.argv[5] ?? '{}');
+    const actuel = { profil: { ...depart.profil, ...modA.profil }, recherche: { ...depart.recherche, ...modA.recherche } };
+    const r = await serie(actuel, autre, +(process.argv[4] ?? 200));
+    log(`Comparaison : actuel ${process.argv[5] ?? ''} contre ${process.argv[3]} : ${r.g}/${r.n} (${((100 * r.g) / Math.max(1, r.n)).toFixed(0)} %), ${r.ms.toFixed(0)} ms par geste`);
     for (const w of travailleurs) await w.terminate();
     return;
   }

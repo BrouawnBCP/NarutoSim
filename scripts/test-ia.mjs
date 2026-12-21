@@ -114,6 +114,17 @@ test('IA : le niveau normal attaque et pose des cartes', () => {
   assert.match(textes, /apparaît|apparition|fait apparaître/i);
 });
 
+test("IA : l'objectif du tour suit le danger et la course à la Vie", () => {
+  const base = E.createInitialState({ p1: 'IA 1', p2: 'IA 2' });
+  let s = E.applyAction(base, { type: 'lockDeck', player: 'p1', locked: E.demoLockedDeck('demo-naruto', 1) });
+  s = E.applyAction(s, { type: 'lockDeck', player: 'p2', locked: E.demoLockedDeck('demo-sasuke', 2) });
+  s = E.applyAction(s, { type: 'rollDice', p1: 6, p2: 1 });
+  const vies = (p1, p2) => ({ ...s, players: { p1: { ...s.players.p1, life: p1 }, p2: { ...s.players.p2, life: p2 } } });
+  assert.equal(E.objectifDuTour(vies(15, 1), 'p1'), 'gagner');
+  assert.equal(E.objectifDuTour(vies(1, 15), 'p1'), 'defendre');
+  assert.equal(E.objectifDuTour(vies(15, 15), 'p1'), 'construire');
+});
+
 test("IA : l'effet gratuit de Sasuke est utilisé avant tout autre geste du tour", () => {
   assert.ok(FILTRAGE.premier > 20, JSON.stringify(FILTRAGE));
   assert.equal(FILTRAGE.tard, 0, JSON.stringify(FILTRAGE));
