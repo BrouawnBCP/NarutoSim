@@ -228,6 +228,46 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   const assiste = state.settings.assisted;
   /** En ligne, on n'agit que pour soi ; en Libre, on joue les deux camps. */
   const peutAgir = (p: PlayerId) => !enLigne || p === MOI;
+
+  // ----- Fenêtres rouleau déplaçables (sauf la fiche d'aperçu) -----
+  // Clic gauche maintenu sur un endroit vide de la fenêtre ou sur un rouleau : la fenêtre suit le pointeur.
+  // Le décalage de chaque fenêtre est gardé tant que la table est ouverte.
+  const [decalages, setDecalages] = useState<Record<string, { x: number; y: number }>>({});
+  const deplaceRef = useRef<{ cle: string; x0: number; y0: number } | null>(null);
+  const deplacable = (cle: string) => ({
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
+      const t = e.target as HTMLElement;
+      const vide = t === e.currentTarget || t.classList.contains('crep-rouleau') || t.classList.contains('crep-papier');
+      if (!vide) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const p = versScene(e.clientX, e.clientY);
+      const d = decalages[cle] ?? { x: 0, y: 0 };
+      deplaceRef.current = { cle, x0: p.x - d.x, y0: p.y - d.y };
+    },
+  });
+  const decale = (cle: string): CSSProperties => {
+    const d = decalages[cle];
+    return d ? { translate: `${d.x}px ${d.y}px` } : {};
+  };
+  useEffect(() => {
+    const bouge = (e: PointerEvent) => {
+      const m = deplaceRef.current;
+      if (!m) return;
+      const p = versScene(e.clientX, e.clientY);
+      setDecalages((v) => ({ ...v, [m.cle]: { x: Math.round(p.x - m.x0), y: Math.round(p.y - m.y0) } }));
+    };
+    const lache = () => (deplaceRef.current = null);
+    window.addEventListener('pointermove', bouge);
+    window.addEventListener('pointerup', lache);
+    window.addEventListener('pointercancel', lache);
+    return () => {
+      window.removeEventListener('pointermove', bouge);
+      window.removeEventListener('pointerup', lache);
+      window.removeEventListener('pointercancel', lache);
+    };
+  }, [versScene]);
   const nomJoueur = (p: PlayerId) => (enLigne ? (p === MOI ? 'Toi' : 'Adversaire') : p === MOI_LIBRE ? 'Toi (bas)' : 'Adversaire (haut)');
 
   const demanderChoix = (c: ChoixLocal) => {
@@ -639,6 +679,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     filtre?: string;
     /** Pastille posée sous la carte. */
     badge?: ReactNode;
+    /** Classe CSS ajoutée (ex. pulsation d'un Soutien activable). */
+    cls?: string;
   }
 
   const fondImage = (url: string | undefined, sinon: string) => (url ? `center / cover no-repeat url("${url}"), ${sinon}` : sinon);
@@ -647,11 +689,30 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
   const vide = (cle: string, k: string): Tuile => ({ cle, bg: '', bd: '', vide: k });
   const lueurChoisie = (uid: string, sh?: string) => (uid === choisie ? '0 0 16px rgba(247,162,27,.9)' : sh);
 
+  /** Soutien face cachée activable maintenant par son propriétaire (surbrillance vue seulement par lui). */
+  const soutienActivable = (uid: string) => {
+    const c = carte(uid);
+    return !!c && assiste && !c.faceUp && peutAgir(c.owner) && supportRefusal(state, c.owner, uid) === null;
+  };
+  const LUEUR_ACTIVABLE = '0 0 0 2px #4fd4e8, 0 0 16px 3px rgba(79,212,232,.85)';
+
   const soutiens = (p: PlayerId): Tuile[] => {
     const uids = zones(p).support;
     const tuiles: Tuile[] = uids.map((uid) => {
       const c = state.cards[uid];
       const props = gestes(uid, retourner(uid), c.faceUp);
+      if (!c.faceUp && soutienActivable(uid)) {
+        // Clic gauche : activer le Soutien (cibles demandées s'il en faut).
+        const activer = {
+          ...props,
+          onClick: () => {
+            if (apresGlisse.current) return;
+            setChoisie(uid);
+            activerSoutien(uid);
+          },
+        };
+        return { ...dos(uid, '#f08a2c', activer), sh: LUEUR_ACTIVABLE, cls: 'crep-activable', titre: "Soutien activable : clic pour l'activer" };
+      }
       if (!c.faceUp) return { ...dos(uid, '#f08a2c', props), sh: lueurChoisie(uid) };
       const d = def(uid);
       return { cle: uid, bg: couleurCarte(d), bd: '3px solid ' + CREAM, glyph: monogramme(d), gs: 22, txt: soutienDe(d)?.nom ?? nomAffiche(d), sh: lueurChoisie(uid), props, img: imageCarte(c.cardId) };
@@ -745,7 +806,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     <div
       key={it.cle}
       title={it.titre}
-      className={it.vide !== undefined ? (grand ? 'crep-case-vide' : 'crep-case-vide petite') : it.props ? 'crep-tuile' : undefined}
+      className={it.vide !== undefined ? (grand ? 'crep-case-vide' : 'crep-case-vide petite') : it.props ? `crep-tuile${it.cls ? ' ' + it.cls : ''}` : undefined}
       data-k={it.vide}
       {...(it.props ?? {})}
       style={{
@@ -1149,7 +1210,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     const a = def(attaque.attaquant);
     const liste = ripostes(attaque).slice(0, 3);
     return (
-      <div className="crep-panneau" style={{ left: 960, top: 166, width: 300, height: 248, zIndex: 40 }}>
+      <div className="crep-panneau" {...deplacable('reponse')} style={{ left: 960, top: 166, width: 300, height: 248, zIndex: 40, ...decale('reponse') }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
           <div className="crep-panneau-titre">Riposte !</div>
           <div className="crep-panneau-note" style={{ marginLeft: 'auto' }}>Chakra dispo : {availableChakra(state, defenseur)}</div>
@@ -1203,7 +1264,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     if (!assiste || !w || choix) return null;
     if (!peutAgir(w.player)) {
       return (
-        <div className="crep-panneau attente" style={cadrePanneau}>
+        <div className="crep-panneau attente" {...deplacable('reponse')} style={{ ...cadrePanneau, ...decale('reponse') }}>
           <div style={{ fontSize: 16, color: 'var(--encre-rouge)' }}>En attente de la riposte adverse…</div>
           <div className="crep-panneau-texte">{contexteCombat}</div>
         </div>
@@ -1215,7 +1276,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       .map((u) => ({ uid: u, d: def(u)!, refus: supportRefusal(state, joueur, u) }))
       .filter((o) => o.refus === null || /Chakra nécessaires/.test(o.refus));
     return (
-      <div className="crep-panneau" style={cadrePanneau}>
+      <div className="crep-panneau" {...deplacable('reponse')} style={{ ...cadrePanneau, ...decale('reponse') }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
           <div className="crep-panneau-titre">{w.kind === 'attack' ? 'Riposte !' : 'Réponse ?'}</div>
           <div className="crep-panneau-note" style={{ marginLeft: 'auto' }}>Chakra dispo : {availableChakra(state, joueur)}</div>
@@ -1280,7 +1341,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     if (!c && assiste && attente) {
       if (!peutAgir(attente.player)) {
         return (
-          <div className="crep-panneau attente" style={cadrePanneau}>
+          <div className="crep-panneau attente" {...deplacable('reponse')} style={{ ...cadrePanneau, ...decale('reponse') }}>
             <div style={{ fontSize: 16, color: 'var(--encre-rouge)' }}>L'adversaire fait un choix…</div>
             <div className="crep-panneau-texte">{nomAffiche(def(attente.source))}</div>
           </div>
@@ -1308,7 +1369,7 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
       return ({ leader: 'Leader', characters: 'en jeu', hand: 'main', deck: 'deck', trash: 'défausse', support: 'Soutien' } as Record<string, string>)[at.zone] + camp;
     };
     return (
-      <div className="crep-panneau" style={{ left: 290, top: 150, width: 700, gap: 8, padding: '14px 18px 14px 36px', zIndex: 45 }}>
+      <div className="crep-panneau" {...deplacable('choix')} style={{ left: 290, top: 150, width: 700, gap: 8, padding: '14px 18px 14px 36px', zIndex: 45, ...decale('choix') }}>
         <div className="crep-panneau-titre" style={{ fontSize: 20 }}>{courant.titre}</div>
         <div style={{ fontSize: 12.5, lineHeight: 1.45 }}>{courant.consigne}</div>
         <div className="crep-panneau-note">
@@ -1465,7 +1526,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     const rotMain = angles(cartesMain.length, -5, 5);
     return (
       <Parchemin
-        style={{ left: 640 - (largeur + 18) / 2, top: cartesMain.length ? 168 : 250, width: largeur + 18, zIndex: 25 }}
+        {...deplacable('avant-partie')}
+        style={{ left: 640 - (largeur + 18) / 2, top: cartesMain.length ? 168 : 250, width: largeur + 18, zIndex: 25, ...decale('avant-partie') }}
         papier={{ padding: '16px 18px 16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}
       >
         <div style={{ fontSize: 30, lineHeight: 1, color: 'var(--encre-rouge)' }}>{titre}</div>
@@ -1512,7 +1574,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
     const proprio = pile.joueur === MOI ? '' : ' adverse';
     return (
       <Parchemin
-        style={{ left: 370, top: 120, width: 640, height: 440, zIndex: 25, opacity: glisse ? 0.25 : 1, pointerEvents: glisse ? 'none' : 'auto' }}
+        {...deplacable('pile')}
+        style={{ left: 370, top: 120, width: 640, height: 440, zIndex: 25, opacity: glisse ? 0.25 : 1, pointerEvents: glisse ? 'none' : 'auto', ...decale('pile') }}
         papier={{ height: '100%', padding: '14px 16px 14px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}
       >
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -1733,6 +1796,8 @@ function Plateau({ session, setSession, accueil, enLigne, nouvelle }: Omit<Propr
 
       <div ref={calque} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 45 }} />
       {/* Vrai glisser-déposer : la carte saisie quitte sa place (elle n'est plus que sous le pointeur). */}
+      {/* Soutien activable : la lueur cyan respire (coupée si mouvement réduit). */}
+      <style>{`@keyframes crep-activable{50%{filter:brightness(1.25)}}.crep-activable{animation:crep-activable 1.4s ease-in-out infinite}@media (prefers-reduced-motion: reduce){.crep-activable{animation:none}}`}</style>
       {glisse?.actif && <style>{`[data-carte="${CSS.escape(glisse.uid)}"]{opacity:0 !important;}`}</style>}
       {fantome}
     </div>

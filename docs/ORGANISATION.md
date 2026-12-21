@@ -210,6 +210,10 @@ _(Chaque chantier note ici ce qu'il attend d'un autre : « [A → B] besoin d'un
   Cartes qui ne peuvent pas attaquer (21/12, demande de l'utilisateur) : `etatAttaque` dans Table.tsx ; Personnage arrivé ce tour sans [Rush]
   grisé + pastille « Arrivée », Personnage ou Leader bloqué par un effet grisé + « Bloqué », arrivé ce tour avec [Rush] en couleur + pastille
   orange « Rush ». La règle « pas d'attaque à son premier tour » ne grise rien.
+  Fenêtres rouleau déplaçables (21/12) : clic gauche maintenu sur un endroit vide ou sur le rouleau (`deplacable(cle)` + `decale(cle)`,
+  propriété CSS `translate`) pour Riposte / Réponse / attente, Choisis, avant-partie et visionneuse de pile ; la fiche d'aperçu ne bouge pas.
+  Soutiens face cachée activables (`supportRefusal` nul) : lueur cyan qui respire (`crep-activable`, style injecté dans Table.tsx), vue
+  seulement par leur propriétaire ; clic gauche = activer.
   Petite coquille vue au passage : « Toi commences » / « Toi choisit qui commence » dans l'avant-partie de Libre (nom « Toi » + verbe).
 - [A → D] Nouvelles formes d'état et d'actions (`GameState.chain`, `players[p].life`, plus de DON!! ni de cartes de Vie) :
   `net/` et `legacy-op/game/replay.ts` seront à adapter au moment de brancher la salle sur le nouveau moteur.
